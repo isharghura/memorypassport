@@ -1,0 +1,89 @@
+{
+  "name": "ApprovalRequest",
+  "type": "object",
+  "properties": {
+    "owner_id": {
+      "type": "string"
+    },
+    "agent_id": {
+      "type": "string"
+    },
+    "agent_name": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "action",
+        "memory_access",
+        "permission_change"
+      ]
+    },
+    "action_type": {
+      "type": "string"
+    },
+    "params": {
+      "type": "object"
+    },
+    "params_hash": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "consequences": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "denied",
+        "expired",
+        "executed",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "expires_at": {
+      "type": "string"
+    },
+    "decided_at": {
+      "type": "string"
+    },
+    "decision_mode": {
+      "type": "string",
+      "enum": [
+        "once",
+        "persistent"
+      ]
+    },
+    "executed_at": {
+      "type": "string"
+    },
+    "result": {
+      "type": "object"
+    },
+    "error": {
+      "type": "string"
+    },
+    "idempotency_key": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "owner_id",
+    "agent_id",
+    "kind",
+    "status"
+  ],
+  "rls": {
+    "create": false,
+    "read": {
+      "data.owner_id": "{{user.id}}"
+    },
+    "update": false,
+    "delete": false
+  }
+}

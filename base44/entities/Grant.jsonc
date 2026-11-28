@@ -1,0 +1,59 @@
+{
+  "name": "Grant",
+  "type": "object",
+  "properties": {
+    "owner_id": {
+      "type": "string"
+    },
+    "agent_id": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "personal",
+        "preferences",
+        "projects",
+        "work",
+        "education",
+        "health",
+        "financial",
+        "custom"
+      ]
+    },
+    "access": {
+      "type": "string",
+      "enum": [
+        "read",
+        "write"
+      ]
+    },
+    "expires_at": {
+      "type": "string"
+    },
+    "approval_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "revoked"
+      ]
+    }
+  },
+  "required": [
+    "owner_id",
+    "agent_id",
+    "category",
+    "access"
+  ],
+  "rls": {
+    "create": false,
+    "read": {
+      "data.owner_id": "{{user.id}}"
+    },
+    "update": false,
+    "delete": false
+  }
+}

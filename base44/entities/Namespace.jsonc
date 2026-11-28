@@ -1,0 +1,44 @@
+{
+  "name": "Namespace",
+  "type": "object",
+  "properties": {
+    "owner_id": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "personal",
+        "preferences",
+        "projects",
+        "work",
+        "education",
+        "health",
+        "financial",
+        "custom"
+      ]
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "backboard"
+      ]
+    },
+    "provider_namespace": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "owner_id",
+    "category",
+    "provider_namespace"
+  ],
+  "rls": {
+    "create": false,
+    "read": {
+      "data.owner_id": "{{user.id}}"
+    },
+    "update": false,
+    "delete": false
+  }
+}

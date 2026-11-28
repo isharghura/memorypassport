@@ -1,0 +1,79 @@
+{
+  "name": "Agent",
+  "type": "object",
+  "properties": {
+    "owner_id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "client_type": {
+      "type": "string",
+      "enum": [
+        "claude-code",
+        "claude-desktop",
+        "codex",
+        "cursor",
+        "omp",
+        "test-client",
+        "other"
+      ]
+    },
+    "token_hash": {
+      "type": "string",
+      "rls": {
+        "read": false,
+        "write": false
+      }
+    },
+    "token_prefix": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "revoked"
+      ]
+    },
+    "read_categories": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "write_categories": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "can_request_actions": {
+      "type": "boolean"
+    },
+    "last_seen_at": {
+      "type": "string"
+    },
+    "last_tool": {
+      "type": "string"
+    },
+    "verified_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "owner_id",
+    "name",
+    "token_hash",
+    "status"
+  ],
+  "rls": {
+    "create": false,
+    "read": {
+      "data.owner_id": "{{user.id}}"
+    },
+    "update": false,
+    "delete": false
+  }
+}

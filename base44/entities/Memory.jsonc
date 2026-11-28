@@ -1,0 +1,85 @@
+{
+  "name": "Memory",
+  "type": "object",
+  "properties": {
+    "owner_id": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "personal",
+        "preferences",
+        "projects",
+        "work",
+        "education",
+        "health",
+        "financial",
+        "custom"
+      ]
+    },
+    "content": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sensitivity": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "sensitive"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "archived"
+      ]
+    },
+    "source_app": {
+      "type": "string"
+    },
+    "source_agent_id": {
+      "type": "string"
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "backboard",
+        "local"
+      ]
+    },
+    "provider_ref": {
+      "type": "string"
+    },
+    "provider_namespace": {
+      "type": "string"
+    },
+    "shared_agent_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "owner_id",
+    "category",
+    "content",
+    "status"
+  ],
+  "rls": {
+    "create": false,
+    "read": {
+      "data.owner_id": "{{user.id}}"
+    },
+    "update": false,
+    "delete": false
+  }
+}

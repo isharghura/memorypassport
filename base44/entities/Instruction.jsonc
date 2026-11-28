@@ -1,0 +1,41 @@
+{
+  "name": "Instruction",
+  "type": "object",
+  "properties": {
+    "owner_id": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string"
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "global",
+        "coding",
+        "writing",
+        "travel",
+        "career",
+        "shopping"
+      ]
+    },
+    "active": {
+      "type": "boolean"
+    },
+    "enforced_by": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "owner_id",
+    "text"
+  ],
+  "rls": {
+    "create": false,
+    "read": {
+      "data.owner_id": "{{user.id}}"
+    },
+    "update": false,
+    "delete": false
+  }
+}

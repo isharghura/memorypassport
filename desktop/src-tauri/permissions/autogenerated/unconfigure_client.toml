@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-unconfigure-client"
+description = "Enables the unconfigure_client command without any pre-configured scope."
+commands.allow = ["unconfigure_client"]
+
+[[permission]]
+identifier = "deny-unconfigure-client"
+description = "Denies the unconfigure_client command without any pre-configured scope."
+commands.deny = ["unconfigure_client"]
