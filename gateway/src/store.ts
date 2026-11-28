@@ -88,5 +88,5 @@ export function openStore(file: string): Db {
 }
 
 export const newId = (prefix: string) => `${prefix}_${randomBytes(6).toString("hex")}`;
-export const newToken = () => `alk_${randomBytes(18).toString("base64url")}`;
+export const newToken = () => `mp_${randomBytes(18).toString("base64url")}`;
 export const now = () => Date.now();

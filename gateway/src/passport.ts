@@ -25,7 +25,7 @@ export type Proposer = (task: string, context: { tables: string[]; files: string
   source: "claude" | "heuristic";
 }>;
 
-export interface AirlockOptions {
+export interface PassportOptions {
   autoReleaseMs: number; // delay before a clean, normal-risk outbound message is sent automatically
   maxHeldPerAgent: number;
 }
@@ -37,13 +37,13 @@ const clip = (v: unknown, n = 2000): unknown => {
   return v;
 };
 
-export class Airlock {
+export class Passport {
   constructor(
     readonly store: Db,
     readonly pg: Pg,
     readonly ws: Workspace,
     readonly propose: Proposer,
-    readonly opts: AirlockOptions = { autoReleaseMs: 60_000, maxHeldPerAgent: 25 },
+    readonly opts: PassportOptions = { autoReleaseMs: 60_000, maxHeldPerAgent: 25 },
   ) {}
 
   // ---------- agents ----------
@@ -216,7 +216,7 @@ export class Airlock {
     const extra = d.need?.length
       ? ` The user has been asked to approve: ${d.need.join(", ")}. You can call request_access to explain why it is needed, then retry after approval.`
       : "";
-    return { text: `DENIED by Airlock: ${d.reason}${extra}`, isError: true };
+    return { text: `DENIED by Memory Passport: ${d.reason}${extra}`, isError: true };
   }
 
   private snapshot(kind: "db" | "file", data: DbSnapshot | FileSnapshot) {
@@ -251,7 +251,7 @@ export class Airlock {
   status(agent: Agent): ToolResult {
     const lease = this.activeLease(agent.id);
     const fresh = this.agent(agent.id)!;
-    if (!lease) return { text: "No active task lease. Ask the user to start a task in the Airlock dashboard before using other tools." };
+    if (!lease) return { text: "No active task lease. Ask the user to start a task in the Memory Passport dashboard before using other tools." };
     const mins = lease.expires_at ? Math.max(0, Math.round((lease.expires_at - now()) / 60000)) : null;
     return {
       text: JSON.stringify(
@@ -304,13 +304,13 @@ export class Airlock {
       }
       const outboxId = this.hold(agent, lease, "sql", { sql: info.statement, why: rev.why }, d);
       this.log({ agent, lease, tool, args, action: "write", decision: "hold", reason: d.reason, outbox_id: outboxId });
-      return { text: `HELD by Airlock for human review (item #${outboxId}): ${d.reason} It has NOT been executed yet.` };
+      return { text: `HELD by Memory Passport for human review (item #${outboxId}): ${d.reason} It has NOT been executed yet.` };
     }
     try {
       const r = await this.pg.writeWithSnapshot(info);
       const snapId = this.snapshot("db", r.snapshot);
       const id = this.log({ agent, lease, tool, args, action: "write", decision: "snapshot", reason: d.reason, result: `${r.affected} row(s) affected`, snapshot_id: snapId });
-      return { text: `OK: ${r.affected} row(s) affected. (Airlock snapshot #${snapId} taken, event #${id}; the user can undo this.)` };
+      return { text: `OK: ${r.affected} row(s) affected. (Memory Passport snapshot #${snapId} taken, event #${id}; the user can undo this.)` };
     } catch (e) {
       this.log({ agent, lease, tool, args, action: "write", decision: "snapshot", reason: d.reason, result: `error: ${(e as Error).message}` });
       return { text: `Statement failed and was rolled back: ${(e as Error).message}`, isError: true };
@@ -397,7 +397,7 @@ export class Airlock {
     const outboxId = this.hold(agent, lease, "email", { to, subject, body }, d);
     this.log({ agent, lease, tool, args, action: "outbound", decision: "hold", reason: d.reason, outbox_id: outboxId });
     const when = d.autoRelease && this.opts.autoReleaseMs >= 0 ? `It will be sent in ${Math.round(this.opts.autoReleaseMs / 1000)}s unless the user stops it.` : "It will only be sent if the user approves it.";
-    return { text: `QUEUED in the Airlock outbox (item #${outboxId}). ${when}` };
+    return { text: `QUEUED in the Memory Passport outbox (item #${outboxId}). ${when}` };
   }
 
   listIssues(agent: Agent): ToolResult {
@@ -429,7 +429,7 @@ export class Airlock {
     }
     this.raiseNeeds(agent.id, lease?.id ?? null, [need], reason);
     this.log({ agent, lease, tool: "request_access", args: { need, reason }, action: "meta", decision: "allow", reason: "Access request sent to the user." });
-    return { text: "Request sent. The user decides in the Airlock dashboard; agents cannot approve their own access." };
+    return { text: "Request sent. The user decides in the Memory Passport dashboard; agents cannot approve their own access." };
   }
 
   // ---------- human-side actions ----------

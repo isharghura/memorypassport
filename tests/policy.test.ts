@@ -98,7 +98,7 @@ describe("classifySql", () => {
   it("keeps other schemas qualified and refuses the gateway's trash schema", () => {
     expect(classifySql("SELECT * FROM public.customers").tables).toEqual(["customers"]);
     expect(classifySql("DELETE FROM other.customers").tables).toContain("other.customers");
-    expect(classifySql("DROP TABLE airlock_trash.customers__1").error).toMatch(/internal/);
+    expect(classifySql("DROP TABLE passport_trash.customers__1").error).toMatch(/internal/);
   });
   it("includes subquery tables in scope", () => {
     expect(classifySql("DELETE FROM customers WHERE id IN (SELECT customer_id FROM orders)").tables).toEqual(["customers", "orders"]);

@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import type { Proposer } from "./airlock.js";
+import type { Proposer } from "./passport.js";
 import { sanitizeGrants } from "./policy.js";
 
 const LeaseProposal = z.object({
@@ -18,14 +18,14 @@ const LeaseProposal = z.object({
   rationale: z.string(),
 });
 
-const SYSTEM = `You are the permission planner for Airlock, a gateway that sits between AI agents and real systems.
+const SYSTEM = `You are the permission planner for Memory Passport, a gateway that sits between AI agents and real systems.
 Given a task the user wants an agent to do, propose the SMALLEST set of permissions (a "lease") that lets the agent finish it.
 
 Rules:
 - Least privilege. Grant nothing the task does not clearly need. Prefer specific tables and paths over "*".
 - Never grant email_send unless the task explicitly involves sending email; then list only the recipient domains the task names.
 - issues_read only if the task mentions issues, tickets or bug reports.
-- Writes are reversible through Airlock snapshots, but still only grant write when the task changes data or files.
+- Writes are reversible through Memory Passport snapshots, but still only grant write when the task changes data or files.
 - duration_minutes: a realistic upper bound for the task, between 5 and 240.
 - rationale: one or two short sentences a busy engineer can scan, saying what you granted and what you deliberately left out.
 Only use table names and paths from the provided inventory.`;
@@ -63,7 +63,7 @@ export function makeProposer(): Proposer {
     try {
       client ??= new Anthropic();
       const response = await client.beta.messages.parse({
-        model: process.env.AIRLOCK_MODEL ?? "claude-opus-5-5",
+        model: process.env.PASSPORT_MODEL ?? "claude-opus-5-5",
         max_tokens: 4000,
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",

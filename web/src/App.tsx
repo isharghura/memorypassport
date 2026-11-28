@@ -410,7 +410,7 @@ export function App() {
   if (!hasKey || error === "admin key required") {
     return (
       <div className="mx-auto mt-24 max-w-md px-4">
-        <h1 className="text-xl font-semibold">Airlock</h1>
+        <h1 className="text-xl font-semibold">Memory Passport</h1>
         <p className="mt-2 text-sm text-slate-400">Open the dashboard link printed by the gateway, or paste the admin key from <span className="mono">data/admin.key</span>.</p>
         <form
           className="mt-4 flex gap-2"
@@ -437,7 +437,7 @@ export function App() {
         <div className="flex items-center gap-2">
           <div className="grid h-8 w-8 place-items-center rounded-lg bg-slate-800 text-emerald-400">⇌</div>
           <div>
-            <h1 className="text-base font-semibold leading-tight">Airlock</h1>
+            <h1 className="text-base font-semibold leading-tight">Memory Passport</h1>
             <p className="text-xs text-slate-400">Agents get real access. Nothing irreversible happens without you.</p>
           </div>
         </div>

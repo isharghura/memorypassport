@@ -48,7 +48,7 @@ export function classifySql(raw: string): SqlInfo {
     return { kind: "opaque", tables: [], statement, error: "only one SQL statement per call is allowed" };
   }
   const lower = bare.toLowerCase().replace(/\s+/g, " ").trim();
-  if (/\bairlock_trash\b/.test(lower) || /\b(pg_catalog|information_schema)\b/.test(lower) && !/^(select|with)\b/.test(lower)) {
+  if (/\bpassport_trash\b/.test(lower) || /\b(pg_catalog|information_schema)\b/.test(lower) && !/^(select|with)\b/.test(lower)) {
     return { kind: "opaque", tables: [], statement, error: "statement touches gateway-internal or system schemas" };
   }
 

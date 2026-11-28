@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { classifySql, maskLiterals, type SqlInfo } from "./sql.js";
 
 export const MAX_SNAPSHOT_ROWS = 5000;
-const TRASH = "airlock_trash";
+const TRASH = "passport_trash";
 
 export type DbSnapshot =
   | { op: "delete" | "truncate"; table: string; rows: Record<string, unknown>[]; children?: { table: string; rows: Record<string, unknown>[] }[] }

@@ -1,4 +1,4 @@
-const KEY_STORE = "airlock.adminKey";
+const KEY_STORE = "memoryPassport.adminKey";
 
 export function adminKey(): string {
   const m = location.hash.match(/key=([\w-]+)/);
@@ -25,7 +25,7 @@ export function setAdminKey(k: string) {
 export async function call<T = any>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const r = await fetch(`/api${path}`, {
     method,
-    headers: { "content-type": "application/json", "x-airlock-admin": adminKey() },
+    headers: { "content-type": "application/json", "x-passport-admin": adminKey() },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await r.json().catch(() => ({}));

@@ -67,7 +67,7 @@ export const domainOf = (addr: string) => addr.trim().toLowerCase().split("@").p
 
 export function decide(lease: Lease | null, taint: Taint[], action: Action, at: number): Decision {
   if (!lease || lease.status !== "active") {
-    return { decision: "deny", reason: "No active task lease. Ask the user to start a task in the Airlock dashboard." };
+    return { decision: "deny", reason: "No active task lease. Ask the user to start a task in the Memory Passport dashboard." };
   }
   if (!leaseIsLive(lease, at)) {
     return { decision: "deny", reason: "The task lease has expired. Ask the user to start a new task." };
