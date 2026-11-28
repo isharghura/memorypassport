@@ -12,7 +12,9 @@
     "build:electron": "node electron/build.mjs",
     "app": "npm run build && npm run build:electron && electron .",
     "dist:win": "npm run build && npm run build:electron && electron-builder --win --x64",
-    "dist:linux": "npm run build && npm run build:electron && electron-builder --linux --x64"
+    "dist:linux": "npm run build && npm run build:electron && electron-builder --linux --x64",
+    "prestart": "node scripts/check-node.mjs",
+    "predev": "node scripts/check-node.mjs"
   },
   "repository": {
     "type": "git",
@@ -92,5 +94,8 @@
       "category": "Development"
     },
     "artifactName": "memory-passport-${version}-${os}-${arch}.${ext}"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

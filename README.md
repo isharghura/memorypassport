@@ -52,6 +52,8 @@ Memory Passport ships as a native Electron app. It runs the gateway in the backg
 
 ## Quick start (from source)
 
+Requires **Node.js 22.13+** (Node 24 LTS recommended).
+
 ```bash
 npm install
 npm start                      # builds the dashboard and starts the gateway on 127.0.0.1:4319
