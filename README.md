@@ -31,6 +31,14 @@ in one inbox.
 | `public/connector/memory-passport-mcp.mjs` | Bundled bridge served by the site for one-line install |
 | `tests/acceptance.mjs` | Acceptance tests against the deployed backend |
 | `docs/` | Contract, architecture, security boundary, business model, demo script, submission, roadmap |
+| `desktop/` | Tauri 2 macOS app (menu bar, notifications, one-click client setup, device-executed actions) |
+| `teammates/ashwin/` | Merged from branch `ashwin`: Electron + Hono gateway "security layer" for Email/Files/Calendar/Notes (Windows build workflow: `.github/workflows/windows-build.yml`) |
+| `teammates/luis/` | Merged from branch `luis_branch`: native Windows (.NET/WPF) agent gatekeeper with fail-closed Claude Code hook and Safe box sandbox scripts |
+| `teammates/passport-consent-import/` | Merged from branch `feat/passport-consent-import`: Node/TypeScript permissioned MCP memory vault with consent-based importer and tests |
+
+Each `teammates/*` directory is a self-contained project with its own `package.json`/README and full git history
+(merged with `--allow-unrelated-histories` into a subdirectory so builds don't collide). Run its commands from inside
+that directory.
 
 ## Quick start (user)
 

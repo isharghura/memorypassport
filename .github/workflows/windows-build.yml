@@ -1,0 +1,31 @@
+name: Windows build (teammates/ashwin)
+
+# Ashwin's Electron app, merged under teammates/ashwin/. Manual only: Actions -> "Windows build" -> Run workflow.
+on:
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: teammates/ashwin
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: teammates/ashwin/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:electron
+      - run: npx electron-builder --win nsis zip --x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: memory-passport-windows
+          path: |
+            teammates/ashwin/release/*.exe
+            teammates/ashwin/release/*.zip
