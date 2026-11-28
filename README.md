@@ -6,6 +6,16 @@ Memory Passport is a native Windows app that sits between you and every AI agent
 
 Why: agents like Meta's Muse have read private messages, shared a home address and messaged people without being asked. Nothing sat between the agent and the world.
 
+## Repository layout
+
+| Path | What |
+|---|---|
+| `app/` | Windows desktop app (C# / .NET 10, WPF): the agent firewall, approval pop-ups, presets, receipts, MCP registry |
+| `sandbox/windows/` | Safe box: separate Windows account + per-user firewall rules (PowerShell) |
+| `web/` | Web side by Ishar: public landing page, React dashboard, Base44 backend, MCP connector and the macOS (Tauri) app. See `web/README.md` |
+| `demo/` | Ready-made Claude Code and Gemini CLI folders wired to Passport |
+| `docs/research/` | Enforcement research: OS, harness and credential layers |
+
 ## The app
 
 A terminal-style window that stays on top (Ctrl+Alt+P, or the tray icon). It is made for people who do not know how agents work. Sections:
