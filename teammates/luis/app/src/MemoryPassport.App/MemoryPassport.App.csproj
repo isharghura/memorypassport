@@ -1,0 +1,37 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\MemoryPassport.Core\MemoryPassport.Core.csproj" />
+    <!-- Build the hook first and ship it next to the app exe. -->
+    <ProjectReference Include="..\MemoryPassport.Hook\MemoryPassport.Hook.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon (NotifyIcon). WinForms namespaces are not imported globally to avoid clashes with WPF types. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>MemoryPassport</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <!-- Safe box scripts ship next to the exe in .\sandbox -->
+  <ItemGroup>
+    <None Include="..\..\..\sandbox\windows\*.ps1" Link="sandbox\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="CopyHook" AfterTargets="Build">
+    <ItemGroup>
+      <HookFiles Include="..\MemoryPassport.Hook\bin\$(Configuration)\$(TargetFramework)\MemoryPassport.Hook.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(HookFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

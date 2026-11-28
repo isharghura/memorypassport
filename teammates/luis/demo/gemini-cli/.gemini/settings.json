@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "BeforeTool": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "name": "memory-passport",
+            "type": "command",
+            "command": "\"C:/Users/Luis Hoi/Desktop/Base44/memorypassport/app/src/MemoryPassport.App/bin/Debug/net10.0-windows/MemoryPassport.Hook.exe\" --agent gemini-cli --format gemini",
+            "timeout": 150000
+          }
+        ]
+      }
+    ]
+  }
+}

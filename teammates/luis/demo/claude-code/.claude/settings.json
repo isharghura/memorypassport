@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"C:/Users/Luis Hoi/Desktop/Base44/memorypassport/app/src/MemoryPassport.App/bin/Debug/net10.0-windows/MemoryPassport.Hook.exe\" --agent claude-code --format claude",
+            "timeout": 150,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}
