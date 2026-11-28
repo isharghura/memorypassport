@@ -1,0 +1,39 @@
+{
+  "name": "SandboxBooking",
+  "type": "object",
+  "properties": {
+    "owner_id": {
+      "type": "string"
+    },
+    "listing": {
+      "type": "string"
+    },
+    "check_in": {
+      "type": "string"
+    },
+    "check_out": {
+      "type": "string"
+    },
+    "total_usd": {
+      "type": "number"
+    },
+    "agent_name": {
+      "type": "string"
+    },
+    "approval_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "owner_id",
+    "listing"
+  ],
+  "rls": {
+    "create": false,
+    "read": {
+      "data.owner_id": "{{user.id}}"
+    },
+    "update": false,
+    "delete": false
+  }
+}

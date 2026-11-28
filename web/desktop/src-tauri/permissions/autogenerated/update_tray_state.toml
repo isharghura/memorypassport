@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-update-tray-state"
+description = "Enables the update_tray_state command without any pre-configured scope."
+commands.allow = ["update_tray_state"]
+
+[[permission]]
+identifier = "deny-update-tray-state"
+description = "Denies the update_tray_state command without any pre-configured scope."
+commands.deny = ["update_tray_state"]

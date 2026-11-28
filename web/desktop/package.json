@@ -1,0 +1,14 @@
+{
+  "name": "memory-passport-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Memory Passport native macOS app (Tauri 2)",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build --bundles app,dmg"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

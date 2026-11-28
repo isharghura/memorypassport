@@ -1,0 +1,69 @@
+{
+  "name": "PassportSettings",
+  "type": "object",
+  "properties": {
+    "owner_id": {
+      "type": "string"
+    },
+    "global_pause": {
+      "type": "boolean"
+    },
+    "locked_categories": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "email_recipients": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "plan": {
+      "type": "string",
+      "enum": [
+        "free",
+        "pro"
+      ]
+    },
+    "onboarding_step": {
+      "type": "number"
+    },
+    "display_name": {
+      "type": "string"
+    },
+    "rev_Memory": {
+      "type": "string"
+    },
+    "rev_Namespace": {
+      "type": "string"
+    },
+    "rev_Grant": {
+      "type": "string"
+    },
+    "rev_ActionPolicy": {
+      "type": "string"
+    },
+    "rev_ApprovalRequest": {
+      "type": "string"
+    },
+    "rev_Instruction": {
+      "type": "string"
+    },
+    "rev_Task": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "owner_id"
+  ],
+  "rls": {
+    "create": false,
+    "read": {
+      "data.owner_id": "{{user.id}}"
+    },
+    "update": false,
+    "delete": false
+  }
+}

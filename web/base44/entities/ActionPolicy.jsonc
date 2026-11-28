@@ -1,0 +1,37 @@
+{
+  "name": "ActionPolicy",
+  "type": "object",
+  "properties": {
+    "owner_id": {
+      "type": "string"
+    },
+    "agent_id": {
+      "type": "string"
+    },
+    "action_type": {
+      "type": "string"
+    },
+    "policy": {
+      "type": "string",
+      "enum": [
+        "ALLOW",
+        "ASK",
+        "DENY"
+      ]
+    }
+  },
+  "required": [
+    "owner_id",
+    "agent_id",
+    "action_type",
+    "policy"
+  ],
+  "rls": {
+    "create": false,
+    "read": {
+      "data.owner_id": "{{user.id}}"
+    },
+    "update": false,
+    "delete": false
+  }
+}

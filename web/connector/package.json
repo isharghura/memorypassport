@@ -1,0 +1,21 @@
+{
+  "name": "memory-passport-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Memory Passport stdio MCP bridge",
+  "bin": {
+    "memory-passport-mcp": "dist/memory-passport-mcp.mjs"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --target=node --outfile=dist/memory-passport-mcp.mjs && bun build src/test-client.ts --target=node --outfile=dist/test-client.mjs && mkdir -p ../public/connector && cp dist/memory-passport-mcp.mjs ../public/connector/memory-passport-mcp.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

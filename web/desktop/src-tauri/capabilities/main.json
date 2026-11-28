@@ -1,0 +1,26 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-remote",
+  "description": "Native bridge for the Memory Passport dashboard loaded from the deployed web app.",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["https://memory-passport-f1fb5efc.base44.app/*"]
+  },
+  "local": true,
+  "permissions": [
+    "core:default",
+    "notification:default",
+    "autostart:default",
+    "core:event:default",
+    "allow-update-tray-state",
+    "allow-notify-approval",
+    "allow-detect-clients",
+    "allow-configure-client",
+    "allow-unconfigure-client",
+    "allow-get-autostart",
+    "allow-set-autostart",
+    "allow-app-info",
+    "allow-begin-browser-login",
+    "allow-run-local-action"
+  ]
+}

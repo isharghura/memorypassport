@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-detect-clients"
+description = "Enables the detect_clients command without any pre-configured scope."
+commands.allow = ["detect_clients"]
+
+[[permission]]
+identifier = "deny-detect-clients"
+description = "Denies the detect_clients command without any pre-configured scope."
+commands.deny = ["detect_clients"]

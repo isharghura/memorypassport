@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  body {
+    @apply bg-white text-zinc-900 text-[14px] leading-[1.5];
+  }
+  *:focus-visible {
+    @apply outline-none ring-2 ring-indigo-500/60 ring-offset-1 ring-offset-white;
+  }
+  ::selection {
+    @apply bg-indigo-100;
+  }
+}
+
+@layer components {
+  .input {
+    @apply w-full h-9 rounded-md border border-zinc-200 bg-white px-3 text-[13px] text-zinc-900 placeholder:text-zinc-400 shadow-card transition-colors hover:border-zinc-300 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20;
+  }
+  textarea.input {
+    @apply h-auto py-2 leading-relaxed;
+  }
+  .label {
+    @apply block text-[12px] font-medium text-zinc-600 mb-1.5;
+  }
+  .kbd {
+    @apply inline-flex items-center rounded border border-zinc-200 bg-zinc-50 px-1 font-mono text-[11px] text-zinc-500;
+  }
+}
+
+.scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: #e4e4e7; border-radius: 8px; }

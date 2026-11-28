@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-notify-approval"
+description = "Enables the notify_approval command without any pre-configured scope."
+commands.allow = ["notify_approval"]
+
+[[permission]]
+identifier = "deny-notify-approval"
+description = "Denies the notify_approval command without any pre-configured scope."
+commands.deny = ["notify_approval"]
