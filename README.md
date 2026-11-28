@@ -9,6 +9,11 @@ save durable memories, hand off tasks, ask for more access, and request conseque
 in one inbox.
 
 - Live app: https://memory-passport-f1fb5efc.base44.app
+- **Desktop app (primary experience, macOS Apple silicon, unsigned preview)**: https://memory-passport-f1fb5efc.base44.app/downloads/MemoryPassport-macos-arm64.dmg
+  — menu bar status and pending count, background operation, native approval notifications, pause/resume all
+  agent access, one-click connection of installed AI apps (token in macOS Keychain), browser hand-off sign-in.
+  Install: drag to /Applications, then `xattr -dr com.apple.quarantine "/Applications/Memory Passport.app"` (not
+  notarized). Source and build steps: `desktop/README.md`.
 - Built on **Base44** (auth, entities, Deno backend functions, hosting, secrets, email + LLM integrations) and
   **Backboard.io** (persistent semantic memory — one Backboard namespace per user per category, so memory an app
   isn't authorized to read never enters retrieval).

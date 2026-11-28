@@ -1,6 +1,7 @@
 //! Memory Passport desktop shell: loads the deployed dashboard in a native window and exposes a small native
-//! bridge (menu bar, notifications, MCP client setup, launch at login) to that origin via Tauri IPC.
+//! bridge (menu bar, notifications, MCP client setup, launch at login, browser sign-in) to that origin via Tauri IPC.
 
+mod auth;
 mod clients;
 mod keychain;
 mod tray;
@@ -10,7 +11,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
+use tauri_plugin_deep_link::DeepLinkExt as _;
 use tauri_plugin_notification::NotificationExt as _;
+use tauri_plugin_opener::OpenerExt as _;
 
 const MAIN: &str = "main";
 const DASHBOARD_PATH: &str = "/app";
@@ -23,6 +26,8 @@ struct AppState {
     last_notified: Mutex<Option<String>>,
     /// True once the dashboard has pushed state, i.e. it is loaded, signed in and listening for our events.
     bridge_ready: AtomicBool,
+    /// Browser-handoff sign-in waiting for its `memorypassport://auth` callback.
+    pending_login: Mutex<Option<auth::PendingLogin>>,
 }
 
 #[derive(Clone, Serialize)]
@@ -210,6 +215,38 @@ fn app_info(app: AppHandle) -> AppInfo {
     }
 }
 
+#[tauri::command]
+fn begin_browser_login(app: AppHandle, store: State<'_, AppState>) -> Result<(), String> {
+    let pending = auth::PendingLogin::new()?;
+    let url = auth::browser_login_url(clients::ALLOWED_BASE_URL, pending.state())?;
+    *store.pending_login.lock().unwrap() = Some(pending);
+    app.opener()
+        .open_url(url.as_str(), None::<&str>)
+        .map_err(|e| format!("Could not open your browser: {e}"))
+}
+
+/// Handles `memorypassport://` links; anything but a valid, expected sign-in callback is ignored.
+fn handle_deep_links(app: &AppHandle, urls: Vec<Url>) {
+    let store = app.state::<AppState>();
+    for link in urls {
+        let result = {
+            let mut pending = store.pending_login.lock().unwrap();
+            auth::accept_auth_link(&mut pending, &link, clients::ALLOWED_BASE_URL, std::time::Instant::now())
+        };
+        match result {
+            Ok(dashboard) => {
+                if let Some(w) = show_window(app) {
+                    if let Err(e) = w.navigate(dashboard) {
+                        eprintln!("[memory-passport] could not open the dashboard after sign-in: {e}");
+                    }
+                }
+            }
+            // Never log the link itself: it may carry a token.
+            Err(reason) => eprintln!("[memory-passport] ignored deep link: {reason}"),
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -219,11 +256,18 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(AppState::default())
         .setup(|app| {
             let handle = app.handle().clone();
             tray::create(&handle)?;
             create_main_window(&handle)?;
+            let h = handle.clone();
+            app.deep_link().on_open_url(move |event| handle_deep_links(&h, event.urls()));
+            if let Ok(Some(urls)) = app.deep_link().get_current() {
+                handle_deep_links(&handle, urls);
+            }
             check_reachable(handle);
             Ok(())
         })
@@ -245,6 +289,7 @@ pub fn run() {
             get_autostart,
             set_autostart,
             app_info,
+            begin_browser_login,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Memory Passport");

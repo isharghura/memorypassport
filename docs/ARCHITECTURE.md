@@ -61,6 +61,8 @@ flowchart LR
 - **Background**: closing the window keeps the app running in the menu bar. Optional launch at login.
 - **Native approval notifications**: show agent and action type only, never params. Clicking one reopens the app on the approvals inbox.
 - **One-click client setup**: detects Claude Code, Claude Desktop, Cursor, Codex and Oh My Pi. After explicit per-client consent it creates an agent (`agents.create`) and stores the token in the macOS Keychain. It then merges a Memory Passport MCP server entry into the client config without removing other entries, after writing a backup. The config references the keychain item, not the plaintext token.
+- **Browser hand-off sign-in**: "Sign in with your browser" opens `/desktop-link?state=…` in the default browser (where Google sign-in and passkeys work), which returns the session via the `memorypassport://auth` deep link; the app validates the one-time `state` before loading the dashboard.
+- **Live state**: the dashboard polls one cheap `pulse` op every 5 s (pause flag, pending approvals, per-entity revision counters); pages refetch only when a revision changes. The same loop updates the menu bar and raises notifications for new approvals, so it keeps running while the window is hidden.
 - **Quitting ≠ revoking**: the app is a control surface. Enforcement lives in the server, so clients keep their current permissions while the app is closed. Pause and revoke act server-side.
 - **Web app** remains for marketing, pricing, account, downloads and remote dashboard access.
 

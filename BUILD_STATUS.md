@@ -6,14 +6,17 @@ Branch `ishar` · Live web app: https://memory-passport-f1fb5efc.base44.app · D
 
 | Flow | Status |
 |---|---|
-| Claude Code stores a memory → Oh My Pi (fresh session, different provider) retrieves it | ✅ verified with the real CLIs (`claude -p`, `omp -p`) through the stdio connector |
-| Revoke a category for one app → next request can't see it | ✅ verified with Oh My Pi (projects removed → answer said it can't read Projects) |
-| Real client requests `email.send` → pending in inbox → deny → nothing sent | ✅ verified (Oh My Pi drafted recruiter email; request denied; activity logged) |
-| Approve → real email delivered to allow-listed team inbox | ✅ verified by acceptance test #23/24 (Base44 Core.SendEmail) |
-| New approval appears in dashboard without reload | ✅ ~5.7 s (pulse poll every 5 s) |
-| Desktop app launches, loads dashboard, menu bar item, IPC from remote page | ✅ verified (screenshot + IPC calls) |
-| Desktop sign-in | ⚠️ Google/passkey fails inside WKWebView → browser hand-off sign-in (`memorypassport://` deep link) being added; email+password works in-app |
-| Native approval notification visible on screen | ⚠️ `notify_approval` returns ok; on-screen banner not yet observed (needs notification permission) |
+| Claude Code stores a memory → Oh My Pi (fresh session, different provider) retrieves it | ✅ verified with the real CLIs through configs written by the desktop app's one-click setup (token read from Keychain) |
+| Write to a category the app may not write → refused, model tells the user | ✅ Claude Code's "learning Rust" (Education) was refused and it offered `request_memory_access` |
+| Revoke a category for one app → next request can't see it | ✅ verified with Oh My Pi (Projects removed → it reported it can't read Projects) |
+| Real client requests `email.send` → pending in inbox → deny → nothing sent | ✅ verified (Oh My Pi drafted recruiter email; denied; activity logged) |
+| Approve → real email delivered to allow-listed team inbox | ✅ acceptance test #23/24 (Base44 Core.SendEmail) |
+| Conversational restriction ("never book accommodation") applies immediately; loosening becomes an approval | ✅ verified via gateway (`applied` vs `pending`) |
+| New approval appears in dashboard without reload | ✅ ~5.7 s (one `pulse` poll every 5 s) |
+| Desktop: launch, dashboard, menu bar with pending count, browser hand-off sign-in | ✅ verified on this Mac (user signed in via "Sign in with your browser") |
+| Desktop: native notification → click opens Approvals on the request | ✅ verified by the user |
+| Desktop: menu bar Pause → agents get HTTP 423; Resume → 200 | ✅ verified |
+| Desktop: one-click Connect for Claude Code and Oh My Pi | ✅ verified (`claude mcp get` shows keychain reference, no plaintext token; omp `mcp.json` entry) |
 
 ## Completed
 - **Base44**: app `6b0a1baa99bc8d0df1fb5efc`; 12 entities (RLS: no client writes; reads limited to own `owner_id`; `token_hash` hidden); functions `agentApi` (agent gateway) and `app` (dashboard API); secret `BACKBOARD_API_KEY`; Core.SendEmail for the email action; Core.InvokeLLM for import parsing; hosting.
@@ -27,7 +30,7 @@ Branch `ishar` · Live web app: https://memory-passport-f1fb5efc.base44.app · D
 ## Test results (actually executed)
 - `cat tests/acceptance.mjs | npx base44 exec` → **27/27 passed** (latest run after final backend deploy). Covers acceptance items 1, 3–17, 19–28 plus plan limit, email allow-list, no-token rejection.
 - Real MCP clients: Claude Code 2.1.332 (`--mcp-config`) stored 3 memories; Oh My Pi retrieved them in a new session and cited Claude Code as the source; after removing Projects read it could no longer see them; Oh My Pi's `email.send` request appeared pending and was denied.
-- Desktop: `cargo test` 9/9 (config merge preserves unrelated servers/settings, backups, TOML byte-for-byte restore); Keychain round trip; end-to-end configure in a fake HOME; launched `.app`, IPC verified from the remote origin.
+- Desktop: `cargo test` 15/15 (config merge preserves unrelated servers/settings, backups, TOML byte-for-byte restore; deep-link state/token validation); Keychain round trip; end-to-end configure in a fake HOME; deep link with wrong state ignored; launched `.app` from /Applications, signed in via browser hand-off, notification + click-through, tray pause/resume confirmed against the gateway (423/200).
 - UI: all /app pages rendered against live data; approve/deny via UI; upgrade reservation submitted.
 
 ## Not tested / limitations

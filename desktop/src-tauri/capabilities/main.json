@@ -19,6 +19,7 @@
     "allow-unconfigure-client",
     "allow-get-autostart",
     "allow-set-autostart",
-    "allow-app-info"
+    "allow-app-info",
+    "allow-begin-browser-login"
   ]
 }

@@ -17,7 +17,8 @@ rules all live in the Memory Passport backend; the app adds native features on t
    xattr -dr com.apple.quarantine "/Applications/Memory Passport.app"
    ```
 
-3. Sign in with your email. Allow notifications when macOS asks (first approval notification).
+3. Sign in: choose **Sign in with your browser** (recommended, works with Google, passkeys and Touch ID) or use email
+   and password in the app window. Allow notifications when macOS asks (first approval notification).
 
 ## Features
 
@@ -34,6 +35,10 @@ rules all live in the Memory Passport backend; the app adds native features on t
   memory-passport-mcp.mjs`) reads it with `security find-generic-password` via `MEMORY_PASSPORT_TOKEN_KEYCHAIN`.
 - **Launch at login**: off by default; enable it in Settings (uses a LaunchAgent).
 - Single instance: launching it again focuses the running window.
+- **Browser sign-in**: the app opens your default browser at `/desktop-link?state=<random>`; after you sign in there,
+  the site hands the session back via `memorypassport://auth?token=…&state=…`. The app accepts only the link whose
+  one-time `state` matches the sign-in it started (expires after 10 minutes, single use, JWT-charset token ≤4096
+  chars) and ignores every other `memorypassport://` link.
 
 Quitting the app does **not** revoke anything: agents keep their cloud access rules. Use **Pause all agent access** to
 block them.
@@ -44,7 +49,9 @@ block them.
 - Not signed or notarized; see Install.
 - Node.js 18+ is required for the MCP connector (found in `/opt/homebrew/bin`, `/usr/local/bin` or your login shell
   PATH).
-- Google sign-in may be blocked inside embedded webviews — use email sign-in.
+- Google sign-in (passkeys/Touch ID) doesn't work inside the embedded webview — use **Sign in with your browser**.
+- Browser sign-in needs the app to be the registered handler for `memorypassport://` (macOS does this when the app is
+  in /Applications and has been opened once). If the app quits mid-sign-in, start again from the app.
 - Notifications need permission on first use (System Settings → Notifications → Memory Passport).
 - Requires an internet connection; when the dashboard is unreachable at launch the app shows an offline page with Retry.
 - The menu bar shows only what the dashboard last reported; it updates while the app is running and signed in.
@@ -74,6 +81,7 @@ The dashboard detects `window.__TAURI__` and calls these commands (granted to th
 | `unconfigure_client` | `{ clientType }` | `{ ok, message, config_path }` |
 | `get_autostart` / `set_autostart` | — / `{ enabled }` | `bool` |
 | `app_info` | — | `{ version, platform }` |
+| `begin_browser_login` | — | opens the system browser for sign-in; the result arrives via deep link |
 
 Events to the dashboard: `mp://navigate` `{ path }` and `mp://set-pause` `{ paused }`.
 

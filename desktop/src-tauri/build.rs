@@ -11,6 +11,7 @@ fn main() {
             "get_autostart",
             "set_autostart",
             "app_info",
+            "begin_browser_login",
         ]),
     ))
     .expect("failed to run tauri-build");

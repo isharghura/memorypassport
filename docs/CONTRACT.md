@@ -89,6 +89,7 @@ Effective policy = strictest(global, agent-specific). Missing → ASK. Approval 
 | `memories.update` | { id, content?, category?, tags?, sensitivity?, status? } |
 | `memories.delete` | { id } |
 | `memories.search` | { query } (semantic via Backboard) |
+| `pulse` | {} → { paused, pending[], revs{Entity: rev} } (cheap live-state poll; pages refetch when a rev changes) |
 | `memories.share` | { id, agent_ids[] } |
 | `memories.export` | {} → { format:'memory-passport/v1', exported_at, memories[], instructions[] } |
 | `import.parse` | { text } → { items[{content, category, sensitivity}] } (Base44 Core.InvokeLLM, heuristic fallback; nothing stored) |
