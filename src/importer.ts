@@ -9,12 +9,14 @@ export interface Candidate {
 export type ImportFormat = 'chatgpt' | 'claude' | 'text';
 
 const CATEGORY_RULES: [string, RegExp][] = [
+  // First match wins, so the order matters. Prefix matches on purpose ("works", "prefers"), anchored at a word start.
+  ['preferences', /\b(prefer|wants?\b|like|love|hate|favou?rite|always|never|style|tone)/i],
   ['health', /\b(allerg|diet|vegan|vegetarian|doctor|medic|health|gym|workout|sleep|diagnos)/i],
-  // Prefix matches on purpose ("works", "prefers"), anchored at a word start.
-  ['finance', /\b(salary|budget|invest|bank|debt|rent|mortgage|money)/i],
-  ['work', /\b(work|job|company|team|manager|engineer|developer|designer|nurse|teacher|student|study|career|startup)/i],
-  ['projects', /\b(project|building|working on|repo|thesis|launch)/i],
-  ['preferences', /\b(prefer|like|love|hate|favou?rite|always|never|style|tone)/i],
+  ['education', /\b(stud(y|ies|ent)|universit|college|course|semester|degree|[A-Z]{3,4} \d{4}\b)/i],
+  ['projects', /\b(project|building|working on|repo|monorepo|thesis|launch|hackathon)/i],
+  ['devices', /\b(laptop|desktop|machine|computer|ssh|gpu|cpu|ram\b|wsl|server)/i],
+  ['finance', /\b(salary|budget|invest|bank|debt|rent\b|mortgage)/i],
+  ['work', /\b(work|job|company|team|manager|engineer|developer|designer|nurse|teacher|career|startup)/i],
 ];
 
 export function categorize(text: string): string {

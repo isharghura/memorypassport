@@ -38,3 +38,18 @@ test('context card groups by category', () => {
   assert.match(md, /# Context about Sam/);
   assert.match(md, /## work\n- Nurse\n- Night shifts/);
 });
+
+test('categorizes a real-world Claude memory list sensibly', () => {
+  // Regression guard: a hackathon name containing "Money" was filed under finance, and "Wants ..." lines under personal.
+  const list = [
+    '* Studies at Carleton University; projects live under C:\_Carleton',
+    '* Has taken or is taking COMP 3105, COMP 3106 (term project) and COMP 4801 (final project)',
+    '* Working on Memory Passport for a hackathon ("Take My Money" track)',
+    '* Main laptop: Windows 11, i7-8650U, 32 GB RAM, no discrete GPU',
+    '* Uses STRIX for long or parallel CPU jobs, not for GPU or ML training',
+    '* Wants sources cited for external facts and unverified claims labelled as unverified',
+    '* When a new class of mistake is caught, wants an automated guard added to the project',
+  ].join('\n');
+  assert.deepEqual(importCandidates('text', list).map((c) => c.category),
+    ['education', 'education', 'projects', 'devices', 'devices', 'preferences', 'preferences']);
+});
