@@ -12,8 +12,20 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon (NotifyIcon). WinForms namespaces are not imported globally to avoid clashes with WPF types. -->
+    <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>MemoryPassport</AssemblyName>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <!-- Safe box scripts ship next to the exe in .\sandbox -->
+  <ItemGroup>
+    <None Include="..\..\..\sandbox\windows\*.ps1" Link="sandbox\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 
   <Target Name="CopyHook" AfterTargets="Build">
     <ItemGroup>

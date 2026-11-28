@@ -38,7 +38,8 @@ $MP.NonLoopbackRanges = @(
     '::',
     '::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff'
 )
-$MP.LoopbackRanges = @('127.0.0.0/8', '::1')
+# '::1' alone is rejected by New-NetFirewallRule; '::/127' (= :: and ::1) is what Codex uses and is accepted.
+$MP.LoopbackRanges = @('127.0.0.0/8', '::/127')
 
 function Test-MPAdmin {
     $id = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -129,6 +130,14 @@ function Remove-MPInstall($Manifest, [switch]$RemoveWorkspace) {
     $sid = $null
     if ($Manifest.PSObject.Properties.Name -contains 'user' -and $Manifest.user) { $sid = $Manifest.user.sid }
     if ($sid) {
+        if ($Manifest.PSObject.Properties.Name -contains 'protectedFolders') {
+            foreach ($p in @($Manifest.protectedFolders)) {
+                if ($p -and (Test-Path -LiteralPath $p)) {
+                    & icacls.exe $p /remove:d "*$sid" /C /Q | Out-Null
+                    Write-MPLog "Removed the safe-box block from $p"
+                }
+            }
+        }
         if ($Manifest.workspaceAclGranted -and (Test-Path $MP.Workspace)) {
             & icacls.exe $MP.Workspace /remove "*$sid" /T /C | Out-Null
             Write-MPLog "Removed agent access entries from $($MP.Workspace)"

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace MemoryPassport.Core;
 
@@ -7,14 +8,20 @@ namespace MemoryPassport.Core;
 ///   tool:&lt;ToolName&gt;     always present
 ///   bash:&lt;command&gt;       shell commands (Claude Bash, Gemini run_shell_command, ...)
 ///   path:&lt;path&gt;          file paths in common argument names
-///   net:&lt;host&gt;           hosts from url-like arguments
+///   net:&lt;host&gt;           every web address found in ANY argument (urls, prompts, curl commands)
 /// Derived in the app, not in the client, so a client cannot hand us a softer description.
 /// </summary>
-public static class Capabilities
+public static partial class Capabilities
 {
     private static readonly string[] CommandKeys = ["command", "cmd", "script"];
     private static readonly string[] PathKeys = ["file_path", "path", "notebook_path", "absolute_path", "dir_path", "directory", "target_file"];
-    private static readonly string[] UrlKeys = ["url", "uri", "href"];
+
+    [GeneratedRegex(@"https?://([A-Za-z0-9.-]+)", RegexOptions.IgnoreCase)]
+    private static partial Regex UrlRx();
+
+    // Bare domains such as "curl linkedin.com" or "open www.paypal.com/checkout".
+    [GeneratedRegex(@"(?<![\w@./\\-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|io|ai|co|app|dev|me|ca|uk|us|gg|so|xyz|info|tv|ly))(?![\w-])", RegexOptions.IgnoreCase)]
+    private static partial Regex BareDomainRx();
 
     public static List<string> From(string tool, JsonElement? input)
     {
@@ -27,21 +34,47 @@ public static class Capabilities
         foreach (var k in PathKeys)
             if (TryString(obj, k, out var p)) caps.Add("path:" + p.Trim());
 
-        foreach (var k in UrlKeys)
-            if (TryString(obj, k, out var url) && Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) && !string.IsNullOrEmpty(u.Host))
-                caps.Add("net:" + u.Host.ToLowerInvariant());
+        var hosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var s in AllStrings(input))
+        {
+            foreach (Match m in UrlRx().Matches(s)) hosts.Add(m.Groups[1].Value.TrimEnd('.').ToLowerInvariant());
+            foreach (Match m in BareDomainRx().Matches(s)) hosts.Add(m.Groups[1].Value.ToLowerInvariant());
+        }
+        foreach (var h in hosts.Take(20)) caps.Add("net:" + h);
 
         return caps;
     }
 
     public static string Summarize(string tool, IReadOnlyList<string> caps)
     {
-        var detail = caps.FirstOrDefault(c => !c.StartsWith("tool:", StringComparison.Ordinal));
+        var detail = caps.FirstOrDefault(c => c.StartsWith("bash:", StringComparison.Ordinal))
+                  ?? caps.FirstOrDefault(c => c.StartsWith("path:", StringComparison.Ordinal))
+                  ?? caps.FirstOrDefault(c => c.StartsWith("net:", StringComparison.Ordinal));
         if (detail is null) return tool;
         var idx = detail.IndexOf(':');
         var text = detail[(idx + 1)..];
         if (text.Length > 140) text = text[..140] + "...";
         return $"{tool}: {text}";
+    }
+
+    /// <summary>One plain sentence for people who do not know tool names.</summary>
+    public static string Explain(string tool, IReadOnlyList<string> caps)
+    {
+        string? Get(string prefix) => caps.FirstOrDefault(c => c.StartsWith(prefix, StringComparison.Ordinal))?[prefix.Length..];
+        var net = Get("net:"); var path = Get("path:"); var cmd = Get("bash:");
+        var t = tool.ToLowerInvariant();
+        if (cmd is not null) return net is not null ? $"run a command that reaches {net}" : "run a command on your computer";
+        if (t.Contains("write") || t.Contains("edit") || t == "replace") return $"change the file {Short(path)}";
+        if (t.Contains("read") || t is "glob" or "grep" or "ls" or "list_directory" or "search_file_content") return $"read {Short(path)}";
+        if (net is not null) return $"open {net}";
+        if (t.StartsWith("mcp")) return $"use the connected tool {tool}";
+        return $"use {tool}";
+    }
+
+    private static string Short(string? p)
+    {
+        if (string.IsNullOrEmpty(p)) return "files";
+        return p.Length > 60 ? "..." + p[^57..] : p;
     }
 
     /// <summary>All string values in the input, used for the hard protections (any argument may carry a path).</summary>
@@ -50,7 +83,8 @@ public static class Capabilities
         if (input is null) yield break;
         var stack = new Stack<JsonElement>();
         stack.Push(input.Value);
-        while (stack.Count > 0)
+        var seen = 0;
+        while (stack.Count > 0 && seen++ < 10_000)
         {
             var e = stack.Pop();
             switch (e.ValueKind)

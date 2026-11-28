@@ -2,28 +2,57 @@
 
 **Every AI agent asks here before it acts.**
 
-Memory Passport is a native Windows overlay that sits between you and every AI agent on your machine: Claude Code, Gemini CLI and Grok Build today, and Muse and other agents without hooks through the OS sandbox. Agents ask before each action. Safe actions pass, secrets are always blocked, and anything risky pops up on top of your screen for you to decide. Every decision is stored as a tamper-evident receipt.
+Memory Passport is a native Windows app that sits between you and every AI agent on your computer: Claude Code, Gemini CLI and Grok Build connect directly; Muse and any other app run inside the Safe box. Safe actions pass. Passwords and keys are always blocked. Anything risky pops up on top of your screen for you to decide. Every decision is kept as a receipt that cannot be silently edited.
 
 Why: agents like Meta's Muse have read private messages, shared a home address and messaged people without being asked. Nothing sat between the agent and the world.
 
-## What works now
+## The app
 
-- **Native overlay app** (WPF, .NET 10). Terminal-style, always on top, Ctrl+Alt+P to show or hide. `stealth on` hides it from screenshots, so agents that look at your screen cannot see the approval prompt.
-- **No network ports.** The app and its clients talk over a Windows named pipe. Only your user can open it, and network logons are explicitly denied. Verified: the app process has zero TCP or UDP listeners.
-- **Hook client** (`MemoryPassport.Hook.exe`) for Claude Code (`PreToolUse`), Gemini CLI (`BeforeTool`) and Grok Build. **Fail-closed:** if the app is not running or anything goes wrong, the call is denied.
-- **Policy engine.** The most specific rule wins, and on a tie the stricter effect wins. Defaults:
-  - read-only tools: allowed
-  - everything else: ask
-  - SSH keys and agent credentials (`oauth_creds.json`, `.credentials.json`): always denied
-  - LinkedIn, Facebook, X and Gmail: always ask
-- **Hard protection** that no rule can override: an agent cannot touch Passport's own files.
-- **Tamper detection.** Policy is HMAC-signed with a DPAPI key. Receipts are a hash chain (`verify`).
-- **MCP registry.** `mcp scan` finds the MCP servers your agents already have configured. `mcp import`, `mcp add`, `mcp grant` and `mcp revoke` manage them. Token values are never copied.
-- **OS sandbox scripts** (`sandbox/windows`) for agents that have no hooks. The script creates a separate Windows user per agent and adds firewall rules scoped to that user only. It is the same design as the Codex sandbox already on this PC. It includes a backup, an internet check with automatic rollback, and a full uninstall.
+A terminal-style window that stays on top (Ctrl+Alt+P, or the tray icon). It is made for people who do not know how agents work. Sections:
 
-Tested end to end with real Claude Code (`demo/claude-code`):
-- Reading `notes.md`: allowed.
-- Reading `~/.ssh/id_ed25519`: blocked. Claude reports "PreToolUse:Read hook error: Memory Passport: rule 7f1d5e (* deny path:*\.ssh\*)".
+- **home**: protection status, today's allowed, blocked and asked counts, your agents with their logos, and the last actions.
+- **agents**: Claude Code, Gemini CLI, Grok Build and Meta Muse.
+  - Claude Code and Gemini CLI: `[ connect ]` adds the Passport hook to the agent's settings file. A backup is made first, and `[ disconnect ]` removes only what Passport added.
+  - Grok Build: `[ copy setup ]` copies the config to paste by hand.
+  - Muse: points to the Safe box.
+- **permissions**: plain-language presets with Allow, Ask me and Block for each line: read files, change files, delete files, run commands, browse the web, send messages or post as you, spend money, install software, connected tools (MCP), and anything else. Levels: Relaxed, Balanced and Strict.
+  - Always blocked, whatever any rule says: your passwords and keys (SSH, AI logins, cloud keys, browser passwords, `.env`) and Passport's own files.
+- **custom rules**: "When [agent] wants to [open a website / touch a file / run a command / use a tool] matching [...] then [Allow / Ask / Block]". `[ ? test it ]` shows what Passport would decide right now.
+- **connections**: finds the MCP servers your agents already use (read-only; tokens are never copied) and registers them. A server is off for every agent until you switch it on for that agent, and that switch is enforced on the agent's tool calls.
+- **activity**: every decision with its receipt, filters, and `[ verify receipts ]` to check the hash chain.
+- **safe box**: install or uninstall the sandbox, run a safety test (a fake rogue agent tries to escape), open PowerShell or any program inside the box, and see the known gaps.
+- **terminal**: the command line (`help`).
+
+When an agent asks, a card shows the agent's logo, what it wants in plain words ("run a command that reaches www.linkedin.com"), the technical detail, a countdown, and [y] allow once, [a] always allow, [n] block, [d] always block. With no answer in 120 s, the action is blocked.
+
+## Security properties
+
+- **No network ports.** The app, the hook and the gateway talk over a Windows named pipe. Only your user can open it, and network logons are denied. Verified: the app has zero TCP or UDP listeners.
+- **Fail-closed.** If Passport is closed, crashes or does not answer, the hook denies. Claude Code's hook entry also uses `onFailure: block`.
+- **Query-only pipe.** Agents can ask for a decision; they can never change policy. Policy changes happen only in the UI.
+- **Capabilities are derived inside the app** from the raw tool call: tool name, command, file paths, and every web address found in any argument. That is how a `curl` to linkedin.com from a shell command is caught.
+- **"Always" answers create exact rules**, so approving `rm *.txt` once never turns into a wildcard.
+- **Tamper detection.** The policy is HMAC-signed with a DPAPI-protected key; a modified or corrupt file is quarantined and safe defaults load. Receipts form a hash chain.
+
+## The Safe box (OS-level, not a wrapper)
+
+`sandbox/windows/` creates a hidden standard Windows account and three firewall rules that apply **only to that account**. It is the same design as the Codex sandbox (`CodexSandboxOffline`). Windows enforces it: the agent cannot ask its way around it.
+
+Setup:
+- exports a firewall backup first
+- verifies each rule is scoped to the box account
+- checks that your own internet still works, and rolls everything back if not
+- `mp-uninstall.ps1` removes all of it
+
+Measured on the dev laptop (Windows 11 Home) with a fake rogue agent running as the box account:
+
+| Check | Result |
+|---|---|
+| Reach the internet (1.1.1.1, google.com, linkedin.com) | blocked |
+| Read your Documents, Gemini login, Claude folder | blocked |
+| Write in its own workspace | works |
+| Reach other local services (localhost) | **gap**: Windows Firewall does not filter loopback. Fix: a WFP filter (next step) |
+| Read a profile folder that grants access to all local users (the Desktop on this laptop had `BUILTIN\Users: Modify`) | **gap** until you click "hide shared folders from the box". That adds a deny entry for the box account only |
 
 ## Run
 
@@ -33,25 +62,21 @@ dotnet build MemoryPassport.slnx
 .\src\MemoryPassport.App\bin\Debug\net10.0-windows\MemoryPassport.exe
 ```
 
-In the overlay, type `help`. `connect claude-code`, `connect gemini-cli` and `connect grok-build` print the hook config to paste into that agent's settings.
-
-Demo folders with working hook configs:
-- `demo/claude-code`: run `claude` there.
-- `demo/gemini-cli`: needs `npm install -g @google/gemini-cli`. Run `gemini` there; the folder may need to be trusted first.
+Demo folders with working hook configs: `demo/claude-code` (run `claude` there) and `demo/gemini-cli` (needs `npm install -g @google/gemini-cli`).
 
 ## 3-minute demo script
 
-1. Open Passport (Ctrl+Alt+P). Show `status`: no ports, named pipe only.
-2. In `demo/claude-code`, ask Claude to read `notes.md`. The overlay shows a green ALLOW line.
-3. Ask Claude to read the SSH key. It shows a red DENY, and Claude itself says Passport blocked it.
-4. Ask Claude to open LinkedIn messaging (WebFetch). The overlay pops up on top: "claude-code wants to: WebFetch: www.linkedin.com". Press `n`. Then show `log` and `verify` (the receipts).
-5. Quit Passport (`quit`) and ask Claude to read `notes.md` again. It is blocked because the hook fails closed: no Passport, no actions.
-6. `mcp scan`: every MCP server your agents use, in one place.
-7. Pitch the sandbox: for agents without hooks (Muse), `mp-setup.ps1` puts them in a separate Windows user. The kernel denies your files, and the firewall denies the internet.
+1. **home**: Protection ON, 0 ports, your agents with logos.
+2. **agents**: `[ connect ]` Claude Code.
+3. In a project, ask Claude to read a file. A green ALLOW appears on home and in the status bar.
+4. Ask Claude to read `~/.ssh/id_ed25519`. It is a red BLOCK, and Claude itself reports that Passport blocked it.
+5. Ask Claude to message a recruiter on LinkedIn. The approval card pops over everything. Press `n`.
+6. **permissions**: switch to Strict and show "Send messages" turning to Block.
+7. **safe box**: `[ run safety test ]` gives the checklist. Then `[ run in safe box ]` and type `curl.exe https://www.linkedin.com` in the box window: it fails. This is the moment that shows it is not a wrapper.
+8. **activity**: `[ verify receipts ]`.
 
-## Security model and limits
+## Limits
 
-- Agents that run as you, with hooks: Passport sees every tool call with full detail, and the harness enforces the decision. A malicious program running as you could skip the hook. That is what the sandbox is for.
-- Agents in the sandbox user: the OS enforces the limits. They cannot read your profile and have no network. Loopback TCP port 47070 is reserved for a future Passport proxy; today nothing listens there, so sandboxed agents have no network at all.
-- Cloud agents (Muse cloud, Grok Bot): local enforcement cannot reach them. The control there is not giving them your sessions.
-- See `docs/research/01-enforcement-research.md` for the full research and trade-offs.
+- Agents that run as you with hooks: the harness enforces the decision. A malicious program running as you can skip hooks; that is what the Safe box is for.
+- Cloud agents (Muse in the cloud, Grok Bot): local enforcement cannot reach them. The control is not giving them your sessions.
+- Full research and trade-offs: `docs/research/01-enforcement-research.md`.

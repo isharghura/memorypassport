@@ -1,49 +1,54 @@
-﻿using System.Collections.ObjectModel;
-using System.Media;
+﻿using System.Media;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Media;
 using System.Windows.Threading;
 using MemoryPassport.Core;
 
 namespace MemoryPassport.App;
 
-public sealed record TermLine(string Text, Brush Brush);
-
 public partial class MainWindow : Window
 {
     private const int HotkeyId = 0x4D50; // "MP"
-    private readonly ObservableCollection<TermLine> _lines = new();
-    private readonly List<string> _history = new();
-    private int _historyPos;
-    private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
+    private static readonly (string id, string label)[] Sections =
+    [
+        ("home", "home"), ("agents", "agents"), ("permissions", "permissions"), ("rules", "custom rules"),
+        ("connections", "connections"), ("activity", "activity"), ("safebox", "safe box"), ("terminal", "terminal"),
+    ];
 
-    internal PolicyStore Store { get; }
-    internal AuditLog Audit { get; }
-    internal Gatekeeper Gate { get; }
-    internal PipeServer Pipe { get; }
-    private readonly Commands _commands;
+    internal Services S { get; }
+    private readonly Dictionary<string, UIElement> _views = new();
+    private readonly Dictionary<string, RadioButton> _nav = new();
+    private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private System.Windows.Forms.NotifyIcon? _tray;
+    private string _current = "home";
+    private PendingApproval? _shown;
+    private DateTime _armedAt;
     private bool _stealth;
 
     public MainWindow()
     {
         InitializeComponent();
-        Output.ItemsSource = _lines;
+        S = new Services { };
+        S.Navigate = Navigate;
 
-        Store = new PolicyStore();
-        Audit = new AuditLog();
-        Gate = new Gatekeeper(Store, Audit);
-        Pipe = new PipeServer(Gate.Handle);
-        _commands = new Commands(this);
+        foreach (var (id, label) in Sections)
+        {
+            var tb = new TextBlock { Text = "  " + label };
+            var r = new RadioButton { Content = tb, Style = (Style)FindResource("Nav") };
+            var sid = id; var l = label;
+            r.Checked += (_, _) => { tb.Text = "> " + l; Show(sid); };
+            r.Unchecked += (_, _) => tb.Text = "  " + l;
+            _nav[id] = r;
+            Nav.Children.Add(r);
+        }
 
-        Gate.ApprovalQueued += _ => Dispatcher.BeginInvoke(OnApprovalQueued);
-        Gate.ApprovalsChanged += () => Dispatcher.BeginInvoke(RefreshApproval);
-        Gate.Decided += e => Dispatcher.BeginInvoke(() =>
-            Print($"{e.At:HH:mm:ss} {(e.Decision == "allow" ? "ALLOW" : "DENY ")} {e.Agent,-12} {e.Summary}   <- {e.Reason}",
-                e.Decision == "allow" ? Brush("Ok") : Brush("Err")));
+        S.Gate.ApprovalQueued += _ => Dispatcher.BeginInvoke(OnApprovalQueued);
+        S.Gate.ApprovalsChanged += () => Dispatcher.BeginInvoke(RefreshApproval);
+        S.Audit.Appended += e => Dispatcher.BeginInvoke(() => OnDecision(e));
 
-        _tick.Tick += (_, _) => RefreshApproval();
+        _tick.Tick += (_, _) => Tick();
         _tick.Start();
 
         Loaded += OnLoaded;
@@ -53,24 +58,142 @@ public partial class MainWindow : Window
 
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
-        var area = SystemParameters.WorkArea;
-        Left = area.Right - Width - 24;
-        Top = area.Top + 24;
-
         var hwnd = new WindowInteropHelper(this).Handle;
         HwndSource.FromHwnd(hwnd)?.AddHook(WndProc);
         var hotkeyOk = NativeMethods.RegisterHotKey(hwnd, HotkeyId, NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, (uint)KeyInterop.VirtualKeyFromKey(Key.P));
+        SetupTray();
+        S.Pipe.Start();
 
-        Pipe.Start();
-        Print("Memory Passport: every agent asks here before it acts.", Brush("Fg"));
-        Print($"listening on named pipe \\\\.\\pipe\\{Pipe.Name}  (your user only, network denied, no TCP ports)", Brush("Dim"));
-        if (!hotkeyOk) Print("could not register Ctrl+Alt+P (another app uses it); use the window instead", Brush("Warn"));
-        if (Store.LoadWarning is not null) Print("WARNING: " + Store.LoadWarning, Brush("Err"));
-        var broken = AuditLog.Verify();
-        if (broken > 0) Print($"WARNING: audit log hash chain breaks at line {broken} (someone edited it)", Brush("Err"));
-        Print("type 'help' for commands", Brush("Dim"));
-        Input.Focus();
+        StatusBar.Text = hotkeyOk ? "ready. agents talk to Passport through a private named pipe; no network ports are open." : "ready. Ctrl+Alt+P is taken by another app; use the tray icon.";
+        if (S.Store.LoadWarning is not null) StatusBar.Text = "WARNING: " + S.Store.LoadWarning;
+        if (AuditLog.Verify() > 0) StatusBar.Text = "WARNING: the receipts file was modified outside Passport (see activity > verify)";
+        _nav["home"].IsChecked = true;
     }
+
+    // ---------- navigation ----------
+
+    public void Navigate(string target)
+    {
+        var id = target;
+        if (target.StartsWith("rules:", StringComparison.Ordinal))
+        {
+            id = "rules";
+            ((RulesView)GetView("rules")).FilterAgent(target[6..]);
+        }
+        if (!_nav.ContainsKey(id)) return;
+        if (_nav[id].IsChecked == true) Show(id); else _nav[id].IsChecked = true;
+    }
+
+    private UIElement GetView(string id)
+    {
+        if (_views.TryGetValue(id, out var v)) return v;
+        v = id switch
+        {
+            "agents" => new AgentsView(S),
+            "permissions" => new PermissionsView(S),
+            "rules" => new RulesView(S),
+            "connections" => new ConnectionsView(S),
+            "activity" => new ActivityView(S),
+            "safebox" => new SafeBoxView(S),
+            "terminal" => new TerminalView(S, this),
+            _ => new HomeView(S),
+        };
+        _views[id] = v;
+        return v;
+    }
+
+    private void Show(string id)
+    {
+        _current = id;
+        var v = GetView(id);
+        if (v is View view) view.Refresh();
+        Page.Content = v;
+    }
+
+    private void OnDecision(AuditEntry e)
+    {
+        StatusBar.Text = $"{e.At.LocalDateTime:HH:mm:ss}  {Ui.DecisionWord(e.Decision)}  {Ui.AgentName(e.Agent)}: {e.Explain ?? e.Summary}   <- {e.Reason}";
+        StatusBar.Foreground = Ui.B(Ui.DecisionBrush(e.Decision));
+        if (_current is "home" or "activity" && ApprovalLayer.Visibility != Visibility.Visible && GetView(_current) is View v) v.Refresh();
+    }
+
+    // ---------- approvals ----------
+
+    private void OnApprovalQueued()
+    {
+        ShowAndFocus();
+        SystemSounds.Exclamation.Play();
+        RefreshApproval();
+    }
+
+    private void RefreshApproval()
+    {
+        var p = S.Gate.Current;
+        if (p is null)
+        {
+            ApprovalLayer.Visibility = Visibility.Collapsed;
+            _shown = null;
+            StatusDot.Fill = Ui.B("Ok");
+            TitleState.Text = "protection: ON   ";
+            TitleState.Foreground = Ui.B("Ok");
+            if (_current is "home" or "activity" && GetView(_current) is View v) v.Refresh();
+            return;
+        }
+        if (!ReferenceEquals(p, _shown))
+        {
+            _shown = p;
+            _armedAt = DateTime.Now.AddMilliseconds(700); // no instant double-click approvals
+            ApprovalBadge.Content = Logos.Badge(p.Agent, 52);
+            var more = S.Gate.PendingCount > 1 ? $"  (+{S.Gate.PendingCount - 1} more)" : "";
+            ApprovalWho.Text = $"{Ui.AgentName(p.Agent)} wants to{more}";
+            ApprovalWhat.Text = p.Explain;
+            ApprovalDetail.Text = $"{p.Summary}\nvia {p.ClientProcess}   ·   {string.Join("  ", p.Capabilities)}";
+        }
+        ApprovalLayer.Visibility = Visibility.Visible;
+        StatusDot.Fill = Ui.B("Warn");
+        TitleState.Text = "waiting for you   ";
+        TitleState.Foreground = Ui.B("Warn");
+    }
+
+    private void Tick()
+    {
+        var p = _shown;
+        if (p is null || ApprovalLayer.Visibility != Visibility.Visible) return;
+        var left = Limits.ApprovalTimeout - (DateTimeOffset.Now - p.Asked);
+        var frac = Math.Clamp(left.TotalSeconds / Limits.ApprovalTimeout.TotalSeconds, 0, 1);
+        ApprovalBar.Width = 596 * frac;
+        ApprovalTimer.Text = $"blocks itself in {Math.Max(0, (int)left.TotalSeconds)}s if you do nothing";
+        var armed = DateTime.Now >= _armedAt;
+        BtnAllowOnce.IsEnabled = BtnAllowAlways.IsEnabled = BtnBlock.IsEnabled = BtnBlockAlways.IsEnabled = armed;
+    }
+
+    private void Answer(bool allow, bool remember)
+    {
+        if (DateTime.Now < _armedAt) return;
+        S.Gate.Resolve(allow, remember);
+    }
+
+    private void AllowOnce_Click(object sender, RoutedEventArgs e) => Answer(true, false);
+    private void AllowAlways_Click(object sender, RoutedEventArgs e) => Answer(true, true);
+    private void Block_Click(object sender, RoutedEventArgs e) => Answer(false, false);
+    private void BlockAlways_Click(object sender, RoutedEventArgs e) => Answer(false, true);
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (ApprovalLayer.Visibility == Visibility.Visible && Keyboard.FocusedElement is not TextBox && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            switch (e.Key)
+            {
+                case Key.Y: Answer(true, false); e.Handled = true; return;
+                case Key.A: Answer(true, true); e.Handled = true; return;
+                case Key.N: Answer(false, false); e.Handled = true; return;
+                case Key.D: Answer(false, true); e.Handled = true; return;
+            }
+        }
+        if (e.Key == Key.Escape && ApprovalLayer.Visibility != Visibility.Visible) { Hide(); e.Handled = true; }
+    }
+
+    // ---------- window plumbing ----------
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -88,88 +211,22 @@ public partial class MainWindow : Window
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Topmost = true;
         Activate();
-        Input.Focus();
     }
 
-    private void OnApprovalQueued()
+    private void SetupTray()
     {
-        ShowAndFocus();
-        SystemSounds.Exclamation.Play();
-        RefreshApproval();
+        var menu = new System.Windows.Forms.ContextMenuStrip();
+        menu.Items.Add("Open Memory Passport", null, (_, _) => Dispatcher.Invoke(ShowAndFocus));
+        menu.Items.Add("Quit (agents will be blocked)", null, (_, _) => Dispatcher.Invoke(Quit));
+        _tray = new System.Windows.Forms.NotifyIcon
+        {
+            Icon = System.Drawing.SystemIcons.Shield,
+            Text = "Memory Passport: protecting your agents",
+            Visible = true,
+            ContextMenuStrip = menu,
+        };
+        _tray.MouseClick += (_, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Left) Dispatcher.Invoke(ShowAndFocus); };
     }
-
-    private void RefreshApproval()
-    {
-        var p = Gate.Current;
-        if (p is null) { ApprovalPanel.Visibility = Visibility.Collapsed; StatusDot.Fill = Brush("Ok"); return; }
-        var left = Limits.ApprovalTimeout - (DateTimeOffset.Now - p.Asked);
-        ApprovalPanel.Visibility = Visibility.Visible;
-        StatusDot.Fill = Brush("Warn");
-        var more = Gate.PendingCount > 1 ? $"   (+{Gate.PendingCount - 1} more waiting)" : "";
-        ApprovalTitle.Text = $"{p.Agent} wants to: {p.Summary}{more}";
-        ApprovalDetail.Text = $"via {p.ClientProcess}   capabilities: {string.Join(", ", p.Capabilities)}";
-        ApprovalKeys.Text = $"[y] allow once   [a] always allow   [n] deny   [d] always deny      auto-deny in {Math.Max(0, (int)left.TotalSeconds)}s";
-    }
-
-    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        // Approval keys work only when the command line is empty, so typing commands never answers a prompt by accident.
-        if (Gate.Current is not null && Input.Text.Length == 0 && Keyboard.Modifiers == ModifierKeys.None)
-        {
-            bool? allow = null; var remember = false;
-            switch (e.Key)
-            {
-                case Key.Y: allow = true; break;
-                case Key.A: allow = true; remember = true; break;
-                case Key.N: allow = false; break;
-                case Key.D: allow = false; remember = true; break;
-            }
-            if (allow is not null)
-            {
-                Gate.Resolve(allow.Value, remember);
-                e.Handled = true;
-                return;
-            }
-        }
-
-        if (e.Key == Key.Enter)
-        {
-            var text = Input.Text.Trim();
-            Input.Clear();
-            if (text.Length > 0)
-            {
-                _history.Add(text);
-                _historyPos = _history.Count;
-                Print("passport> " + text, Brush("Accent"));
-                try { _commands.Run(text); }
-                catch (Exception ex) { Print("error: " + ex.Message, Brush("Err")); }
-            }
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Up && _history.Count > 0)
-        {
-            _historyPos = Math.Max(0, _historyPos - 1);
-            Input.Text = _history[_historyPos]; Input.CaretIndex = Input.Text.Length; e.Handled = true;
-        }
-        else if (e.Key == Key.Down && _history.Count > 0)
-        {
-            _historyPos = Math.Min(_history.Count, _historyPos + 1);
-            Input.Text = _historyPos < _history.Count ? _history[_historyPos] : ""; Input.CaretIndex = Input.Text.Length; e.Handled = true;
-        }
-        else if (e.Key == Key.Escape)
-        {
-            Hide(); e.Handled = true;
-        }
-    }
-
-    internal void Print(string text, Brush brush)
-    {
-        _lines.Add(new TermLine(text, brush));
-        while (_lines.Count > 1500) _lines.RemoveAt(0);
-        OutputScroll.ScrollToEnd();
-    }
-
-    internal void ClearOutput() => _lines.Clear();
 
     internal bool SetStealth(bool on)
     {
@@ -181,8 +238,6 @@ public partial class MainWindow : Window
 
     internal bool Stealth => _stealth;
 
-    internal Brush Brush(string key) => (Brush)FindResource(key);
-
     private void TitleBar_MouseDown(object sender, MouseButtonEventArgs e)
     {
         if (e.ButtonState == MouseButtonState.Pressed) DragMove();
@@ -192,9 +247,10 @@ public partial class MainWindow : Window
 
     internal void Quit()
     {
-        Pipe.Stop();
-        var hwnd = new WindowInteropHelper(this).Handle;
-        NativeMethods.UnregisterHotKey(hwnd, HotkeyId);
+        S.Pipe.Stop();
+        S.Store.Flush();
+        if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); }
+        NativeMethods.UnregisterHotKey(new WindowInteropHelper(this).Handle, HotkeyId);
         Application.Current.Shutdown();
     }
 }
