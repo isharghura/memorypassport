@@ -1,0 +1,31 @@
+{
+  "name": "memory-passport",
+  "version": "0.1.0",
+  "description": "Your AI memory, owned by you: one permissioned memory vault shared across every AI app via MCP.",
+  "scripts": {
+    "start": "node src/cli.ts serve",
+    "demo": "node src/cli.ts demo",
+    "mcp": "node src/cli.ts mcp",
+    "test": "node --test test/",
+    "typecheck": "tsc",
+    "check": "npm run typecheck && npm test"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  },
+  "bin": {
+    "memory-passport": "src/cli.ts"
+  },
+  "engines": {
+    "node": ">=23.6"
+  }
+}

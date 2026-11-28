@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory Passport</title>
+<style>
+  :root { --bg:#f7f6f3; --card:#fff; --ink:#1d1d1f; --mute:#6b6b70; --line:#e4e2dc; --accent:#3b5bdb; --warn:#c2410c; --ok:#15803d; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141416; --card:#1d1d21; --ink:#ececf0; --mute:#9a9aa3; --line:#2e2e34; --accent:#7b93ff; --warn:#fb923c; --ok:#4ade80; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:16px; padding:16px 28px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; } header .tag { color:var(--mute); font-size:13px; }
+  header .spacer { flex:1; }
+  nav { display:flex; gap:4px; padding:10px 28px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  nav button { background:none; border:0; padding:6px 12px; border-radius:6px; color:var(--mute); cursor:pointer; font:inherit; }
+  nav button.on { background:var(--card); color:var(--ink); box-shadow:0 0 0 1px var(--line); }
+  nav .badge { background:var(--warn); color:#fff; border-radius:9px; padding:0 6px; font-size:12px; margin-left:4px; }
+  main { max-width:1080px; margin:0 auto; padding:24px 28px 60px; }
+  section { display:none; } section.on { display:block; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:14px; }
+  h2 { font-size:16px; margin:0 0 4px; } p.sub { color:var(--mute); margin:0 0 16px; }
+  table { width:100%; border-collapse:collapse; } th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-weight:600; font-size:13px; color:var(--mute); }
+  input, select, textarea { font:inherit; color:inherit; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+  textarea { width:100%; min-height:120px; }
+  button.b { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--ink); padding:6px 12px; border-radius:6px; cursor:pointer; }
+  button.p { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button.danger { color:var(--warn); }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .pill { display:inline-block; font-size:12px; padding:1px 8px; border-radius:9px; border:1px solid var(--line); color:var(--mute); }
+  .pill.lock { color:var(--warn); border-color:var(--warn); }
+  .perm { display:inline-flex; gap:2px; } .perm label { font-size:12px; padding:2px 6px; border:1px solid var(--line); border-radius:4px; cursor:pointer; user-select:none; }
+  .perm input { display:none; } .perm input:checked + span { color:var(--accent); font-weight:700; }
+  .mute { color:var(--mute); font-size:13px; } .deny { color:var(--warn); } .allow { color:var(--ok); }
+  code, pre { font-family: ui-monospace, monospace; font-size:13px; } pre { background:var(--bg); border:1px solid var(--line); padding:10px; border-radius:6px; white-space:pre-wrap; overflow:auto; }
+  .plans { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+  .plans .price { font-size:28px; font-weight:700; } .plans ul { padding-left:18px; margin:8px 0; }
+  .plans .card.hl { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:8px 16px; border-radius:8px; display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Memory Passport</h1><span class="tag">Switch your AI. Keep yourself.</span>
+  <span class="spacer"></span>
+  <button class="b danger" id="kill" title="Revoke every grant for every app right now">Revoke all access</button>
+</header>
+<nav id="nav"></nav>
+<main>
+  <section id="vault">
+    <div class="card">
+      <h2>Your memories</h2><p class="sub">Everything your AIs may know about you. Locked memories are never shown to any app.</p>
+      <div class="row" style="margin-bottom:12px">
+        <input id="m-cat" placeholder="category (e.g. work)" list="cats" style="width:180px">
+        <input id="m-text" placeholder="A fact about you…" style="flex:1;min-width:240px">
+        <label class="mute"><input type="checkbox" id="m-priv"> locked</label>
+        <button class="b p" id="m-add">Add</button>
+      </div>
+      <datalist id="cats"></datalist>
+      <table><thead><tr><th>Category</th><th>Memory</th><th>Source</th><th></th></tr></thead><tbody id="m-list"></tbody></table>
+    </div>
+  </section>
+
+  <section id="apps">
+    <div class="card">
+      <h2>Connected apps</h2><p class="sub">Each AI app gets its own token. Permissions are enforced by Memory Passport, not by the app.</p>
+      <div class="row" style="margin-bottom:12px">
+        <input id="a-name" placeholder="App name (e.g. Claude Desktop)" style="width:260px">
+        <label class="mute"><input type="checkbox" id="a-auto"> auto-approve writes</label>
+        <button class="b p" id="a-add">Connect app</button>
+      </div>
+      <div id="a-token"></div>
+      <div id="a-list"></div>
+    </div>
+  </section>
+
+  <section id="inbox">
+    <div class="card">
+      <h2>Inbox</h2><p class="sub">Changes and access requests from your apps and imports wait here until you approve them. This stops an app (or a prompt injection) from quietly rewriting who you are.</p>
+      <div class="row" style="margin-bottom:10px"><button class="b" id="p-all">Approve all imports</button></div>
+      <table><thead><tr><th>From</th><th>Request</th><th>Category</th><th></th></tr></thead><tbody id="p-list"></tbody></table>
+    </div>
+  </section>
+
+  <section id="audit">
+    <div class="card">
+      <h2>Access log</h2><p class="sub">Every read, write and denial by every app.</p>
+      <table><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Result</th></tr></thead><tbody id="l-list"></tbody></table>
+    </div>
+  </section>
+
+  <section id="import">
+    <div class="card">
+      <h2>Bring your memory with you</h2>
+      <p class="sub">Don't start from zero. Import what other AIs already know; every fact lands in your Inbox for review first.</p>
+      <ol class="mute">
+        <li><b>Fastest:</b> ask your current AI <i>"List everything you remember about me, one fact per line"</i> and paste the answer below as <b>Pasted list</b>.</li>
+        <li><b>ChatGPT export:</b> Settings → Data controls → Export, then upload <code>conversations.json</code>.</li>
+        <li><b>Claude export:</b> Settings → Privacy → Export data, then upload <code>conversations.json</code>.</li>
+      </ol>
+      <div class="row" style="margin:10px 0">
+        <select id="i-fmt"><option value="text">Pasted list</option><option value="chatgpt">ChatGPT conversations.json</option><option value="claude">Claude conversations.json</option></select>
+        <input type="file" id="i-file" accept=".json,.txt">
+      </div>
+      <textarea id="i-data" placeholder="Paste here…"></textarea>
+      <div class="row" style="margin-top:10px"><button class="b p" id="i-go">Import to inbox</button><span id="i-res" class="mute"></span></div>
+    </div>
+  </section>
+
+  <section id="card">
+    <div class="card">
+      <h2>Context card</h2>
+      <p class="sub">For any AI that can't connect yet (web chats, work tools): a one-paste summary of the categories you choose. Locked memories are never included.</p>
+      <div class="row" style="margin-bottom:10px"><input id="c-name" placeholder="Your name (optional)"><span id="c-cats" class="row"></span><button class="b p" id="c-go">Generate</button><button class="b" id="c-copy">Copy</button></div>
+      <pre id="c-out" class="mute">Choose categories and press Generate.</pre>
+    </div>
+  </section>
+
+  <section id="connect">
+    <div class="card">
+      <h2>Connect an AI</h2>
+      <p class="sub">Create the app in <b>Apps</b> first to get its token.</p>
+      <h3>Claude Desktop / Claude Code (local, stdio)</h3>
+      <pre id="cfg-stdio"></pre>
+      <h3>Any client that supports remote MCP (Streamable HTTP)</h3>
+      <pre id="cfg-http"></pre>
+      <p class="mute">Clients that need a public HTTPS URL (for example hosted chat apps) need a tunnel, or the hosted endpoint in Pro.</p>
+    </div>
+  </section>
+
+  <section id="pricing">
+    <p class="sub">Your memory is yours. The local vault is free forever; you pay for it to follow you everywhere.</p>
+    <div class="plans">
+      <div class="card"><h2>Personal</h2><div class="price">Free</div><ul><li>Local vault, stored only on your machine</li><li>Up to 3 connected apps</li><li>Import from ChatGPT / Claude</li><li>Inbox, access log, kill switch</li></ul></div>
+      <div class="card hl"><h2>Pro</h2><div class="price">$6<span class="mute">/mo</span></div><ul><li>Unlimited apps</li><li>End-to-end encrypted sync across laptop + phone</li><li>Hosted HTTPS MCP endpoint (works with web &amp; mobile AI apps)</li><li>Time-boxed grants &amp; per-app memory alerts</li></ul></div>
+      <div class="card"><h2>Teams</h2><div class="price">$12<span class="mute">/seat/mo</span></div><ul><li>Shared project memory across the team's AIs</li><li>Admin policies (e.g. no client data to model X)</li><li>Audit export for compliance</li><li>Offboarding: revoke a person's AIs in one click</li></ul></div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+<script>
+const KEY = '__OWNER_KEY__';
+const TABS = [['vault','Memories'],['apps','Apps & permissions'],['inbox','Inbox'],['audit','Access log'],['import','Import'],['card','Context card'],['connect','Connect'],['pricing','Pricing']];
+let S = null, tab = location.hash.slice(1) || 'vault';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when = (t) => new Date(t).toLocaleString();
+const agentName = (id) => id === 'owner' ? 'You' : id === 'import' ? 'Import' : (S.agents.find((a) => a.id === id)?.name ?? 'removed app');
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2600); }
+
+async function api(method, path, body) {
+  const r = await fetch('/api/' + path, { method, headers: { 'content-type': 'application/json', 'x-passport-owner': KEY }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await r.json();
+  if (!r.ok) { toast('Error: ' + data.error); throw new Error(data.error); }
+  return data;
+}
+async function refresh() { S = await api('GET', 'state'); render(); }
+
+function render() {
+  $('nav').innerHTML = TABS.map(([id, label]) => `<button data-tab="${id}" class="${id === tab ? 'on' : ''}">${label}${id === 'inbox' && S.pending.length ? `<span class="badge">${S.pending.length}</span>` : ''}</button>`).join('');
+  document.querySelectorAll('section').forEach((s) => s.classList.toggle('on', s.id === tab));
+  $('cats').innerHTML = S.categories.map((c) => `<option value="${esc(c)}">`).join('');
+
+  $('m-list').innerHTML = S.memories.map((m) => `<tr>
+    <td><span class="pill">${esc(m.category)}</span></td>
+    <td>${esc(m.content)} ${m.private ? '<span class="pill lock">locked</span>' : ''}</td>
+    <td class="mute">${esc(m.source.startsWith('import:') ? m.source : agentName(m.source))}</td>
+    <td class="row"><button class="b" data-act="lock" data-id="${m.id}" data-v="${m.private ? 0 : 1}">${m.private ? 'Unlock' : 'Lock'}</button><button class="b" data-act="edit" data-id="${m.id}">Edit</button><button class="b danger" data-act="del" data-id="${m.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="4" class="mute">No memories yet. Try Import.</td></tr>';
+
+  const cats = ['*', ...S.categories];
+  $('a-list').innerHTML = S.agents.map((a) => {
+    const g = (c) => S.grants.find((x) => x.agent_id === a.id && x.category === c);
+    return `<div class="card"><div class="row"><b>${esc(a.name)}</b><span class="mute">connected ${when(a.created_at)}</span><span class="spacer" style="flex:1"></span>
+      <label class="mute"><input type="checkbox" data-act="auto" data-id="${a.id}" ${a.auto_approve ? 'checked' : ''}> auto-approve writes</label>
+      <button class="b danger" data-act="rm-agent" data-id="${a.id}">Disconnect</button></div>
+      <table style="margin-top:8px"><thead><tr><th>Category</th><th>Permissions</th><th>Expires</th></tr></thead><tbody>
+      ${cats.map((c) => { const gr = g(c); const expired = gr && gr.expires_at !== null && gr.expires_at <= S.now; return `<tr>
+        <td>${c === '*' ? '<b>all categories</b>' : esc(c)}</td>
+        <td><span class="perm">${['r','w','m','d'].map((p) => `<label><input type="checkbox" data-act="perm" data-agent="${a.id}" data-cat="${esc(c)}" data-p="${p}" ${gr && gr.perms.includes(p) ? 'checked' : ''}><span>${{r:'read',w:'write',m:'modify',d:'delete'}[p]}</span></label>`).join('')}</span></td>
+        <td>${gr ? `<select data-act="ttl" data-agent="${a.id}" data-cat="${esc(c)}"><option value="">${gr.expires_at === null ? 'never' : (expired ? 'EXPIRED ' : '') + when(gr.expires_at)}</option><option value="null">make permanent</option><option value="1">1 hour from now</option><option value="24">24 hours</option><option value="168">7 days</option></select>` : '<span class="mute">—</span>'}</td></tr>`; }).join('')}
+      </tbody></table></div>`;
+  }).join('') || '<p class="mute">No apps connected yet.</p>';
+
+  $('p-list').innerHTML = S.pending.map((p) => {
+    const what = p.kind === 'access' ? `wants <b>${esc(p.perms)}</b> access${p.ttl_hours ? ` for ${p.ttl_hours}h` : ''}: <i>${esc(p.reason)}</i>`
+      : p.kind === 'write' ? `wants to remember: “${esc(p.content)}”`
+      : p.kind === 'modify' ? `wants to change “${esc(S.memories.find((m) => m.id === p.memory_id)?.content)}” to “${esc(p.content)}”`
+      : `wants to delete: “${esc(p.content)}”`;
+    return `<tr><td>${esc(agentName(p.agent_id))}</td><td>${what}</td><td><span class="pill">${esc(p.category)}</span></td>
+      <td class="row"><button class="b p" data-act="approve" data-id="${p.id}">Approve</button><button class="b" data-act="reject" data-id="${p.id}">Reject</button></td></tr>`;
+  }).join('') || '<tr><td colspan="4" class="mute">Nothing waiting.</td></tr>';
+
+  $('l-list').innerHTML = S.audit.map((e) => `<tr><td class="mute">${when(e.ts)}</td><td>${esc(agentName(e.agent_id))}</td><td><code>${esc(e.action)}</code> ${e.category ? `<span class="pill">${esc(e.category)}</span>` : ''}</td><td class="${e.allowed ? 'allow' : 'deny'}">${e.allowed ? '' : 'DENIED: '}${esc(e.detail)}</td></tr>`).join('');
+
+  $('c-cats').innerHTML = S.categories.map((c) => `<label class="mute"><input type="checkbox" class="c-cat" value="${esc(c)}" checked> ${esc(c)}</label>`).join('');
+  const cli = 'node /path/to/memorypassport/src/cli.ts';
+  $('cfg-stdio').textContent = JSON.stringify({ mcpServers: { 'memory-passport': { command: 'node', args: ['/path/to/memorypassport/src/cli.ts', 'mcp'], env: { MP_AGENT_TOKEN: '<token for this app>' } } } }, null, 2) + `\n\n# Claude Code:\nclaude mcp add memory-passport -e MP_AGENT_TOKEN=<token> -- ${cli} mcp`;
+  $('cfg-http').textContent = `URL:    ${location.origin}/mcp\nHeader: Authorization: Bearer <token for this app>\n\n# Claude Code:\nclaude mcp add --transport http memory-passport ${location.origin}/mcp --header "Authorization: Bearer <token>"`;
+}
+
+document.addEventListener('click', async (ev) => {
+  const t = ev.target.closest('[data-tab],[data-act]'); if (!t) return;
+  if (t.dataset.tab) { tab = t.dataset.tab; location.hash = tab; return render(); }
+  const { act, id } = t.dataset;
+  if (act === 'del' && confirm('Delete this memory permanently?')) await api('DELETE', 'memories/' + id);
+  else if (act === 'lock') await api('PATCH', 'memories/' + id, { private: t.dataset.v === '1' });
+  else if (act === 'edit') { const m = S.memories.find((x) => x.id === id); const v = prompt('Edit memory', m.content); if (v === null) return; await api('PATCH', 'memories/' + id, { content: v }); }
+  else if (act === 'rm-agent' && confirm('Disconnect this app? Its token stops working immediately.')) await api('DELETE', 'agents/' + id);
+  else if (act === 'approve') toast((await api('POST', `pending/${id}/approve`)).result);
+  else if (act === 'reject') await api('POST', `pending/${id}/reject`);
+  else return;
+  await refresh();
+});
+document.addEventListener('change', async (ev) => {
+  const t = ev.target; const { act } = t.dataset;
+  if (act === 'perm') {
+    const box = (p) => document.querySelector(`[data-act=perm][data-agent="${t.dataset.agent}"][data-cat="${CSS.escape(t.dataset.cat)}"][data-p=${p}]`);
+    const perms = ['r','w','m','d'].filter((p) => box(p).checked).join('');
+    const gr = S.grants.find((x) => x.agent_id === t.dataset.agent && x.category === t.dataset.cat);
+    const ttl = gr && gr.expires_at !== null ? Math.max((gr.expires_at - Date.now()) / 3.6e6, 0.01) : null;
+    await api('PUT', 'grants', { agent_id: t.dataset.agent, category: t.dataset.cat, perms, ttl_hours: ttl });
+  } else if (act === 'ttl') {
+    if (t.value === '') return;
+    const gr = S.grants.find((x) => x.agent_id === t.dataset.agent && x.category === t.dataset.cat);
+    await api('PUT', 'grants', { agent_id: t.dataset.agent, category: t.dataset.cat, perms: gr.perms, ttl_hours: t.value === 'null' ? null : Number(t.value) });
+  } else if (act === 'auto') await api('PATCH', 'agents/' + t.dataset.id, { auto_approve: t.checked });
+  else return;
+  await refresh();
+});
+
+$('m-add').onclick = async () => { await api('POST', 'memories', { category: $('m-cat').value || 'personal', content: $('m-text').value, private: $('m-priv').checked }); $('m-text').value = ''; await refresh(); };
+$('a-add').onclick = async () => {
+  const r = await api('POST', 'agents', { name: $('a-name').value, auto_approve: $('a-auto').checked });
+  $('a-token').innerHTML = `<div class="card"><b>Token for ${esc(r.agent.name)}</b> (shown once, copy it now):<pre>${esc(r.token)}</pre>It can't see anything until you tick permissions below. Setup steps are on the <a href="#connect" data-tab="connect">Connect</a> tab.</div>`;
+  $('a-name').value = ''; await refresh();
+};
+$('kill').onclick = async () => { if (!confirm('Revoke every permission for every connected app?')) return; const r = await api('POST', 'revoke-all'); toast(`Revoked ${r.revoked} grants`); await refresh(); };
+$('p-all').onclick = async () => { for (const p of S.pending.filter((x) => x.agent_id === 'import')) await api('POST', `pending/${p.id}/approve`); await refresh(); };
+$('i-file').onchange = async (ev) => { const f = ev.target.files[0]; if (f) $('i-data').value = await f.text(); };
+$('i-go').onclick = async () => { const r = await api('POST', 'import', { format: $('i-fmt').value, data: $('i-data').value }); $('i-res').textContent = `${r.candidates} facts sent to your Inbox for review.`; await refresh(); };
+$('c-go').onclick = async () => { const cats = [...document.querySelectorAll('.c-cat:checked')].map((x) => x.value); const r = await api('POST', 'context-card', { categories: cats, name: $('c-name').value }); $('c-out').textContent = r.markdown; $('c-out').classList.remove('mute'); };
+$('c-copy').onclick = async () => { await navigator.clipboard.writeText($('c-out').textContent); toast('Copied'); };
+window.addEventListener('hashchange', () => { tab = location.hash.slice(1) || 'vault'; if (S) render(); });
+refresh();
+setInterval(() => { if (!document.hidden && !document.activeElement?.matches('input,textarea,select')) refresh(); }, 4000);
+</script>
+</body>
+</html>
