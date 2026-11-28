@@ -198,13 +198,16 @@ function LeasePanel({ state, agent, tables, act }: { state: State; agent: Agent;
 }
 
 // ---------------- Timeline ----------------
-const decisionTone = { allow: "blue", snapshot: "green", hold: "amber", deny: "red" } as const;
-const decisionLabel = { allow: "allowed", snapshot: "snapshotted", hold: "held", deny: "denied" } as const;
+const decisionTone = { allow: "blue", snapshot: "green", hold: "amber", deny: "red", ask: "amber" } as const;
+const decisionLabel = { allow: "allowed", snapshot: "snapshotted", hold: "held", deny: "denied", ask: "asked you" } as const;
 
 function describeArgs(e: Event) {
   try {
     const a = JSON.parse(e.args);
     if (a.sql) return a.sql;
+    if (a.command) return a.command;
+    if (a.url) return a.url;
+    if (a.file_path) return a.file_path;
     if (a.to) return `to ${a.to.join(", ")} · “${a.subject}”`;
     if (a.path) return a.path;
     if (a.id !== undefined) return `#${a.id}`;
@@ -478,6 +481,10 @@ export function App() {
           <pre className="mono mt-1 overflow-auto rounded-md bg-slate-950 p-2 text-slate-200">{connect.claude_code}</pre>
           <p className="mt-2 text-slate-400">Other MCP clients (JSON):</p>
           <pre className="mono mt-1 overflow-auto rounded-md bg-slate-950 p-2 text-slate-200">{JSON.stringify(connect.json, null, 2)}</pre>
+          <p className="mt-3 text-slate-400">
+            Claude Code guard: merge into <span className="mono">~/.claude/settings.json</span> so Claude's own Bash, Read, WebFetch and other MCP tools are checked too:
+          </p>
+          <pre className="mono mt-1 overflow-auto rounded-md bg-slate-950 p-2 text-slate-200">{JSON.stringify(connect.guard_hook, null, 2)}</pre>
           <p className="mt-2 text-amber-200">{connect.note}</p>
         </div>
       )}

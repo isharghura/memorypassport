@@ -3,3 +3,5 @@ data/
 web/dist/
 *.log
 .env.local
+release/
+electron/dist/

@@ -6,7 +6,7 @@ import type { Passport } from "./passport.js";
  * Dashboard API. Protected by an admin key that is never given to agents.
  * Agent tokens are rejected here, so an agent cannot approve its own lease even if it can reach this port.
  */
-export function buildApi(passport: Passport, adminKey: string, publicUrl: string) {
+export function buildApi(passport: Passport, adminKey: string, publicUrl: () => string, guardScript: string) {
   const api = new Hono();
   const keyBuf = Buffer.from(adminKey);
 
@@ -35,12 +35,12 @@ export function buildApi(passport: Passport, adminKey: string, publicUrl: string
     const { name } = await c.req.json<{ name: string }>();
     if (!name?.trim()) throw new Error("name required");
     const a = passport.createAgent(name.trim().slice(0, 60));
-    return c.json({ ...a, connect: connectInstructions(publicUrl, a.name, a.token) });
+    return c.json({ ...a, connect: connectInstructions(publicUrl(), a.name, a.token, guardScript) });
   });
   api.get("/agents/:id/connect", (c) => {
     const a = passport.agent(c.req.param("id"));
     if (!a) throw new Error("unknown agent");
-    return c.json(connectInstructions(publicUrl, a.name, a.token));
+    return c.json(connectInstructions(publicUrl(), a.name, a.token, guardScript));
   });
   api.post("/agents/:id/clear-taint", (c) => {
     passport.clearTaint(c.req.param("id"));
@@ -86,9 +86,17 @@ export function buildApi(passport: Passport, adminKey: string, publicUrl: string
   return api;
 }
 
-export function connectInstructions(publicUrl: string, name: string, token: string) {
+export function connectInstructions(publicUrl: string, name: string, token: string, guardScript: string) {
   const slug = "memory-passport";
+  const script = guardScript.replace(/\\/g, "/");
   return {
+    guard_hook: {
+      hooks: {
+        PreToolUse: [
+          { matcher: "*", hooks: [{ type: "command", command: `node "${script}" --url ${publicUrl} --token ${token}`, timeout: 10 }] },
+        ],
+      },
+    },
     claude_code: `claude mcp add --transport http ${slug} ${publicUrl}/mcp --header "Authorization: Bearer ${token}"`,
     json: {
       mcpServers: { [slug]: { type: "http", url: `${publicUrl}/mcp`, headers: { Authorization: `Bearer ${token}` } } },

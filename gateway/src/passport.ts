@@ -1,8 +1,9 @@
 import type { Db } from "./store.js";
-import { newId, newToken, now } from "./store.js";
+import { inTransaction, newId, newToken, now } from "./store.js";
 import { Pg, type DbSnapshot } from "./pg.js";
 import { Workspace, type FileSnapshot } from "./files.js";
 import { classifySql } from "./sql.js";
+import { guardDecision, type HookInput } from "./guard.js";
 import { applyNeed, decide, sanitizeGrants, type Action, type Decision, type Grants, type Lease, type Taint } from "./policy.js";
 
 export interface ToolResult {
@@ -113,13 +114,12 @@ export class Passport {
     if (!l || l.status !== "proposed") throw new Error("lease is not awaiting approval");
     const grants = edits?.grants ? sanitizeGrants(edits.grants) : l.grants;
     const minutes = Math.max(1, Math.min(24 * 60, Math.round(edits?.duration_minutes ?? l.duration_minutes)));
-    const tx = this.store.transaction(() => {
+    inTransaction(this.store, () => {
       this.store.prepare(`UPDATE leases SET status = 'expired' WHERE agent_id = ? AND status = 'active'`).run(l.agent_id);
       this.store
         .prepare(`UPDATE leases SET status = 'active', grants = ?, duration_minutes = ?, expires_at = ? WHERE id = ?`)
         .run(JSON.stringify(grants), minutes, now() + minutes * 60_000, id);
     });
-    tx();
     return this.lease(id)!;
   }
 
@@ -430,6 +430,27 @@ export class Passport {
     this.raiseNeeds(agent.id, lease?.id ?? null, [need], reason);
     this.log({ agent, lease, tool: "request_access", args: { need, reason }, action: "meta", decision: "allow", reason: "Access request sent to the user." });
     return { text: "Request sent. The user decides in the Memory Passport dashboard; agents cannot approve their own access." };
+  }
+
+  // ---------- Claude Code guard (PreToolUse hook for Claude's built-in tools) ----------
+  claudeHook(agent: Agent, input: HookInput) {
+    const fresh = this.agent(agent.id)!;
+    const d = guardDecision(input, fresh.taint);
+    if (d.addTaint) this.addTaint(agent.id, d.addTaint);
+    // Plain reads and edits that pass are not logged, to keep the timeline readable.
+    const quiet = d.decision === "pass" && !d.addTaint && !/^(Bash|PowerShell|WebFetch|WebSearch|mcp__)/.test(input.tool_name);
+    if (!quiet) {
+      this.log({
+        agent,
+        lease: this.activeLease(agent.id),
+        tool: `claude:${input.tool_name}`,
+        args: input.tool_input,
+        action: "guard",
+        decision: d.decision === "pass" ? "allow" : d.decision,
+        reason: d.reason,
+      });
+    }
+    return d;
   }
 
   // ---------- human-side actions ----------

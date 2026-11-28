@@ -1,0 +1,26 @@
+name: Windows build
+
+# Manual only: Actions -> "Windows build" -> Run workflow.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run build:electron
+      - run: npx electron-builder --win nsis zip --x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: memory-passport-windows
+          path: |
+            release/*.exe
+            release/*.zip

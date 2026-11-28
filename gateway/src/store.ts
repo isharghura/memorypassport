@@ -1,12 +1,11 @@
-import Database from "better-sqlite3";
+import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
 
-export type Db = Database.Database;
+export type Db = DatabaseSync;
 
 export function openStore(file: string): Db {
-  const db = new Database(file);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
+  const db = new DatabaseSync(file);
+  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   db.exec(`
     CREATE TABLE IF NOT EXISTS agents (
       id TEXT PRIMARY KEY,
@@ -90,3 +89,16 @@ export function openStore(file: string): Db {
 export const newId = (prefix: string) => `${prefix}_${randomBytes(6).toString("hex")}`;
 export const newToken = () => `mp_${randomBytes(18).toString("base64url")}`;
 export const now = () => Date.now();
+
+/** Run fn inside a transaction (node:sqlite has no transaction helper). */
+export function inTransaction<T>(db: Db, fn: () => T): T {
+  db.exec("BEGIN");
+  try {
+    const r = fn();
+    db.exec("COMMIT");
+    return r;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}

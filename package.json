@@ -1,21 +1,25 @@
 {
   "name": "memory-passport",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Memory Passport: a security gateway between AI agents and your systems",
+  "main": "electron/dist/main.mjs",
   "scripts": {
     "test": "vitest run",
     "dev": "concurrently -k -n gateway,web \"tsx watch gateway/src/server.ts\" \"vite --config web/vite.config.ts\"",
     "start": "npm run build && tsx gateway/src/server.ts",
     "build": "vite build --config web/vite.config.ts",
-    "typecheck": "tsc -p tsconfig.json && tsc -p web/tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json && tsc -p web/tsconfig.json",
+    "build:electron": "node electron/build.mjs",
+    "app": "npm run build && npm run build:electron && electron .",
+    "dist:win": "npm run build && npm run build:electron && electron-builder --win --x64",
+    "dist:linux": "npm run build && npm run build:electron && electron-builder --linux --x64"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/isharghura/memorypassport.git"
   },
   "keywords": [],
-  "author": "",
+  "author": "AshwinSri23",
   "license": "ISC",
   "bugs": {
     "url": "https://github.com/isharghura/memorypassport/issues"
@@ -28,18 +32,19 @@
     "@electric-sql/pglite": "^0.6.1",
     "@hono/node-server": "^2.1.11",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "better-sqlite3": "^13.2.0",
     "hono": "^4.13.23",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "concurrently": "^10.0.7",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
@@ -47,5 +52,44 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
+  },
+  "build": {
+    "appId": "dev.memorypassport.app",
+    "productName": "Memory Passport",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/dist/**",
+      "web/dist/**",
+      "build/icon.png",
+      "package.json",
+      "integrations/**"
+    ],
+    "asarUnpack": [
+      "node_modules/@electric-sql/pglite/**",
+      "integrations/**"
+    ],
+    "win": {
+      "target": [
+        "zip"
+      ],
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "Memory Passport"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "build/icon.png",
+      "category": "Development"
+    }
   }
 }
