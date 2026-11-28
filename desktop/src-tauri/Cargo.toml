@@ -1,0 +1,29 @@
+[package]
+name = "memory-passport-desktop"
+version = "0.1.0"
+description = "Memory Passport — switch your AI, keep yourself."
+edition = "2021"
+publish = false
+
+[lib]
+name = "memory_passport_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-notification = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+toml_edit = "0.22"
+dirs = "6"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+opt-level = "s"

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#27272a"/>
+      <stop offset="1" stop-color="#09090b"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <rect x="100.5" y="100.5" width="823" height="823" rx="185" fill="none" stroke="#3f3f46" stroke-width="3"/>
+  <!-- passport booklet -->
+  <rect x="318" y="232" width="388" height="560" rx="44" fill="none" stroke="#fafafa" stroke-width="36"/>
+  <!-- globe -->
+  <circle cx="512" cy="450" r="104" fill="none" stroke="#fafafa" stroke-width="28"/>
+  <ellipse cx="512" cy="450" rx="44" ry="104" fill="none" stroke="#fafafa" stroke-width="22"/>
+  <line x1="408" y1="450" x2="616" y2="450" stroke="#fafafa" stroke-width="22"/>
+  <!-- name line -->
+  <rect x="412" y="640" width="200" height="30" rx="15" fill="#fafafa"/>
+</svg>

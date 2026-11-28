@@ -1,0 +1,5 @@
+# Desktop / artifacts
+desktop/src-tauri/target
+desktop/node_modules
+public/downloads/*.dmg
+!.env.example
