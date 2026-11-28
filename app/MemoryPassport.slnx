@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MemoryPassport.App/MemoryPassport.App.csproj" />
+    <Project Path="src/MemoryPassport.Core/MemoryPassport.Core.csproj" />
+    <Project Path="src/MemoryPassport.Hook/MemoryPassport.Hook.csproj" />
+  </Folder>
+</Solution>
