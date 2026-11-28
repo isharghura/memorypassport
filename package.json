@@ -90,6 +90,7 @@
       ],
       "icon": "build/icon.png",
       "category": "Development"
-    }
+    },
+    "artifactName": "memory-passport-${version}-${os}-${arch}.${ext}"
   }
 }
