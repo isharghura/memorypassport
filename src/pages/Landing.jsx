@@ -148,6 +148,32 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* Demo video */}
+      <section id="demo" className="mx-auto max-w-4xl px-6 pb-16">
+        <div className="aspect-video overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-900 shadow-card">
+          <iframe
+            className="h-full w-full"
+            src="https://www.youtube-nocookie.com/embed/OaqJcoI9QRk"
+            title="Memory Passport demo"
+            loading="lazy"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
+          />
+        </div>
+        <div className="mt-6 aspect-video overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-900 shadow-card">
+          <iframe
+            className="h-full w-full"
+            src="https://www.youtube-nocookie.com/embed/GHjAUWu77zY"
+            title="Memory Passport demo 2"
+            loading="lazy"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
+          />
+        </div>
+      </section>
+
       {/* Benefits */}
       <section className="border-y border-zinc-100 bg-zinc-50/60">
         <div className="mx-auto grid max-w-6xl grid-cols-1 gap-px px-6 md:grid-cols-3">
