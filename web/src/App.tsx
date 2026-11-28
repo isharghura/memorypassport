@@ -146,7 +146,7 @@ function PassportCard({ agent, state, act }: { agent: Agent; state: State; act: 
               value={task}
               onChange={(e) => setTask(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && task.trim() && suggest()}
-              placeholder="Or say what you want help with, e.g. “Reply to Priya about Thursday”"
+              placeholder="Or describe the task, e.g. “Reply to Priya”"
               className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
             />
             <button className={btnSoft} disabled={!task.trim() || busy} onClick={suggest}>
@@ -167,14 +167,14 @@ function PassportCard({ agent, state, act }: { agent: Agent; state: State; act: 
                     <div className="font-semibold">{a.name}</div>
                     <div className="text-xs text-slate-500">{a.blurb}</div>
                   </div>
-                  <div className="flex rounded-xl bg-slate-100 p-1" role="radiogroup" aria-label={`${a.name} access`}>
+                  <div className="flex w-full rounded-xl bg-slate-100 p-1 sm:w-auto" role="radiogroup" aria-label={`${a.name} access`}>
                     {a.levels.map((l) => (
                       <button
                         key={l}
                         role="radio"
                         aria-checked={acc.level === l}
                         onClick={() => setLevel(a.id, l)}
-                        className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition sm:text-sm ${acc.level === l ? (l === "off" ? "bg-white text-slate-800 shadow" : "bg-indigo-600 text-white shadow") : "text-slate-600 hover:text-slate-900"}`}
+                        className={`flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold transition sm:flex-none sm:px-2.5 sm:text-sm ${acc.level === l ? (l === "off" ? "bg-white text-slate-800 shadow" : "bg-indigo-600 text-white shadow") : "text-slate-600 hover:text-slate-900"}`}
                       >
                         {LEVEL_LABEL[l]}
                       </button>
@@ -228,7 +228,7 @@ function PassportCard({ agent, state, act }: { agent: Agent; state: State; act: 
                           }
                         }}
                         placeholder="name@example.com or example.com, then Enter"
-                        className="min-w-[220px] flex-1 rounded-lg border border-slate-200 px-2 py-1 text-xs outline-none focus:border-indigo-400"
+                        className="min-w-0 flex-1 basis-48 rounded-lg border border-slate-200 px-2 py-1 text-xs outline-none focus:border-indigo-400"
                       />
                     </div>
                     {acc.scope.length === 0 && <p className="mt-1 text-xs text-amber-700">Add at least one person or domain, or Claude can't send to anyone.</p>}
@@ -281,11 +281,11 @@ function SafetyBanner({ agent, act }: { agent: Agent; act: (f: () => Promise<unk
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-950 ring-1 ring-amber-200">
       <span className="text-xl">🟡</span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-56">
         {priv && <div>Claude has seen your <b>private information</b> in this conversation, so anything it tries to send will wait for your OK.</div>}
         {outside && <div>Claude has read <b>messages from other people</b>. These can contain hidden instructions, so watch what it asks to do.</div>}
       </div>
-      <button className={btnSoft} title="Do this when you start a new conversation with Claude" onClick={() => act(() => call("POST", `/agents/${agent.id}/start-fresh`), "Fresh start.")}>
+      <button className={`${btnSoft} w-full sm:w-auto`} title="Do this when you start a new conversation with Claude" onClick={() => act(() => call("POST", `/agents/${agent.id}/start-fresh`), "Fresh start.")}>
         I started a new chat
       </button>
     </div>
@@ -380,9 +380,8 @@ function ActivityFeed({ state, act }: { state: State; act: (f: () => Promise<unk
               <li key={e.id} className="flex gap-3 py-2.5">
                 <span className="mt-0.5 text-lg">{appIcon(e.app)}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={`text-sm ${e.decision === "deny" ? "text-rose-800" : "text-slate-800"}`}>{e.summary}</span>
-                    <Pill tone={e.undone_at ? "slate" : d.tone}>{e.undone_at ? "Undone" : d.label}</Pill>
+                  <div className={`break-words text-sm ${e.decision === "deny" ? "text-rose-800" : "text-slate-800"}`}>
+                    {e.summary} <Pill tone={e.undone_at ? "slate" : d.tone}>{e.undone_at ? "Undone" : d.label}</Pill>
                   </div>
                   <div className="mt-0.5 text-xs text-slate-500">
                     {ago(e.created_at, state.now)} · {e.reason}
@@ -432,10 +431,10 @@ function DemoApps({ tick }: { tick: number }) {
           {data.emails.map((m) => (
             <li key={m.id} className="py-2">
               <details>
-                <summary className="flex cursor-pointer list-none items-center gap-2 text-sm">
-                  <span className={`w-14 shrink-0 text-xs ${m.folder === "sent" ? "text-indigo-600" : "text-slate-400"}`}>{m.folder === "sent" ? "Sent" : "Inbox"}</span>
-                  <span className="w-36 shrink-0 truncate font-medium">{m.folder === "sent" ? `To ${m.to_addr}` : m.from_name}</span>
-                  <span className="truncate text-slate-600">{m.subject}</span>
+                <summary className="flex min-w-0 cursor-pointer list-none flex-wrap items-baseline gap-x-2 text-sm sm:flex-nowrap">
+                  <span className={`w-12 shrink-0 text-xs ${m.folder === "sent" ? "text-indigo-600" : "text-slate-400"}`}>{m.folder === "sent" ? "Sent" : "Inbox"}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium sm:w-36 sm:flex-none">{m.folder === "sent" ? `To ${m.to_addr}` : m.from_name}</span>
+                  <span className="w-full min-w-0 truncate pl-14 text-slate-600 sm:w-auto sm:flex-1 sm:pl-0">{m.subject}</span>
                 </summary>
                 <p className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{m.body}</p>
               </details>
@@ -451,8 +450,8 @@ function DemoApps({ tick }: { tick: number }) {
       ) : tab === "calendar" ? (
         <ul className="space-y-1.5 text-sm">
           {data.events.map((e) => (
-            <li key={e.id} className="flex gap-3 rounded-lg bg-slate-50 px-3 py-2">
-              <span className="w-44 shrink-0 text-slate-500">{fmtWhen(e.starts_at)}</span>
+            <li key={e.id} className="flex flex-wrap gap-x-3 rounded-lg bg-slate-50 px-3 py-2">
+              <span className="w-full text-xs text-slate-500 sm:w-44 sm:text-sm">{fmtWhen(e.starts_at)}</span>
               <span className="font-medium">{e.title}</span>
               {e.location && <span className="text-slate-500">· {e.location}</span>}
             </li>
@@ -615,7 +614,7 @@ export function App() {
   if (!state || !agent) return <div className="p-10 text-sm text-slate-500">{error ? `Memory Passport isn't responding: ${error}` : "Opening…"}</div>;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-16">
+    <div className="mx-auto max-w-6xl overflow-x-hidden px-4 pb-16">
       <header className="flex flex-wrap items-center gap-3 py-5">
         <div className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 text-xl text-white">✓</div>
         <div className="mr-auto">
@@ -631,19 +630,25 @@ export function App() {
             ))}
           </select>
         )}
-        <button className={state.claude_desktop.connected ? btnSoft : btnPrimary} onClick={() => setConnectOpen(true)}>
+        <button className={`${state.claude_desktop.connected ? btnSoft : btnPrimary} w-full sm:w-auto`} onClick={() => setConnectOpen(true)}>
           {state.claude_desktop.connected ? "✓ Connected to Claude" : "Connect to Claude"}
         </button>
       </header>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-        <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-5">
           <SafetyBanner agent={agent} act={act} />
+          {/* On phones, the things waiting for you come first. */}
+          <div className="lg:hidden">
+            <NeedsYou state={state} act={act} />
+          </div>
           <PassportCard key={agent.id} agent={agent} state={state} act={act} />
           <DemoApps tick={Math.floor(tick / 2)} />
         </div>
-        <div className="space-y-5">
-          <NeedsYou state={state} act={act} />
+        <div className="min-w-0 space-y-5">
+          <div className="hidden lg:block">
+            <NeedsYou state={state} act={act} />
+          </div>
           <ActivityFeed state={state} act={act} />
         </div>
       </div>
