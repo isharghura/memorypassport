@@ -10,10 +10,10 @@ import { usePassport } from './AppShell';
 import { ActivityRow, AgentStatusBadge, hubNodes } from './common';
 
 export default function Overview() {
-  const { boot, agents, user, settings } = usePassport();
+  const { boot, agents, user, settings, revs } = usePassport();
   const navigate = useNavigate();
-  const approvals = useOp('approvals.list', { status: 'pending' }, { poll: 5000 });
-  const activity = useOp('activity.list', { limit: 8 }, { poll: 8000 });
+  const approvals = useOp('approvals.list', { status: 'pending' }, { watch: revs?.ApprovalRequest });
+  const activity = useOp('activity.list', { limit: 8 }, { poll: 20000, watch: `${revs?.ApprovalRequest}|${revs?.Memory}|${revs?.Grant}` });
   const pending = list(approvals.data, 'approvals', 'requests');
   const acts = activity.data ? list(activity.data, 'activity', 'items') : list(boot?.recent_activity);
   const counts = boot?.counts || {};

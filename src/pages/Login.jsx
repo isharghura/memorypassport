@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Globe } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import Logo from '@/components/Logo';
 import { Button, Field } from '@/components/ui';
+import { invoke, isDesktop } from '@/lib/desktop';
 
 function safeNext(raw) {
   try {
@@ -83,8 +84,8 @@ export default function Login() {
   return (
     <div className="flex min-h-screen flex-col bg-zinc-50">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
-        <Link to="/"><Logo /></Link>
-        <Link to="/" className="flex items-center gap-1 text-[13px] text-zinc-500 hover:text-zinc-800"><ArrowLeft className="h-3.5 w-3.5" />Back to site</Link>
+        {isDesktop ? <Logo /> : <Link to="/"><Logo /></Link>}
+        {!isDesktop && <Link to="/" className="flex items-center gap-1 text-[13px] text-zinc-500 hover:text-zinc-800"><ArrowLeft className="h-3.5 w-3.5" />Back to site</Link>}
       </div>
       <div className="flex flex-1 items-start justify-center px-6 pt-[8vh]">
         <div className="w-full max-w-[380px] rounded-xl border border-zinc-200 bg-white p-7 shadow-card">
@@ -93,7 +94,19 @@ export default function Login() {
             {mode === 'verify' ? 'Enter the code to finish creating your account.' : 'Your memories, rules and approvals — in one place you own.'}
           </p>
 
-          {(mode === 'signin' || mode === 'signup') && (
+          {(mode === 'signin' || mode === 'signup') && isDesktop && (
+            <>
+              <Button variant="primary" className="mt-5 w-full" onClick={() => run(async () => {
+                await invoke('begin_browser_login');
+                setInfo('Finish signing in in your browser. This window updates automatically.');
+              })}>
+                <Globe className="h-4 w-4" /> Sign in with your browser
+              </Button>
+              <p className="mt-2 text-[12px] text-zinc-500">Uses your browser's Google sign-in and passkeys, then hands the session back to this app.</p>
+              <div className="my-4 flex items-center gap-3 text-[11.5px] text-zinc-400"><span className="h-px flex-1 bg-zinc-200" />or use email<span className="h-px flex-1 bg-zinc-200" /></div>
+            </>
+          )}
+          {(mode === 'signin' || mode === 'signup') && !isDesktop && (
             <>
               <Button className="mt-5 w-full" onClick={() => base44.auth.loginWithProvider('google', next)}>
                 <GoogleIcon /> Continue with Google

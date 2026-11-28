@@ -12,7 +12,7 @@ import {
   validSensitivity, validTags,
 } from "../../shared/memories.ts";
 import { BackboardProvider, keywordSearch } from "../../shared/memoryProvider.ts";
-import { ALL_ENTITIES, ensureSettings, setPolicy, Store, type Rec } from "../../shared/store.ts";
+import { ALL_ENTITIES, CACHEABLE, ensureSettings, setPolicy, Store, type Rec } from "../../shared/store.ts";
 
 const BASE_URL = "https://memory-passport-f1fb5efc.base44.app";
 const CLIENT_TYPES = ["claude-code", "claude-desktop", "codex", "cursor", "omp", "test-client", "other"];
@@ -110,6 +110,16 @@ const OPS: Record<string, (c: Ctx, a: Args) => Promise<unknown>> = {
       agents: agents.map(strip),
       recent_activity: recent.map(strip),
       limits: { plan: settings.plan ?? "free", ...FREE_LIMITS },
+    };
+  },
+  /** Cheap live-state poll (1–2 entity reads): pause flag, pending approvals, and per-entity revisions so pages refetch only on change. */
+  async pulse(c) {
+    const s = await c.store.first("PassportSettings");
+    const rows = await expireStale(c, await c.store.list("ApprovalRequest", { status: "pending" }, "-created_date", 50));
+    return {
+      paused: !!s?.global_pause,
+      pending: rows.filter((r) => r.status === "pending").map(approvalView),
+      revs: Object.fromEntries(CACHEABLE.map((e) => [e, String(s?.[`rev_${e}`] ?? "0")])),
     };
   },
 

@@ -36,6 +36,8 @@ export default function AppShell() {
   const [settings, setSettings] = useState(null);
   const [agents, setAgents] = useState([]);
   const [pending, setPending] = useState(0);
+  const [pendingItems, setPendingItems] = useState([]);
+  const [revs, setRevs] = useState({});
   const [pausing, setPausing] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -99,16 +101,23 @@ export default function AppShell() {
 
   useEffect(() => { if (boot) pushTray(); }, [boot, settings?.global_pause, pending, agents, pushTray]);
 
-  // Live pending badge (desktop: keeps polling in the background, syncs tray, notifies new approvals)
+  // One cheap `pulse` poll drives the pending badge, pause state, page refreshes (via revs), tray and notifications.
+  // Pages watch `revs` instead of polling on their own, which keeps us under Base44's per-user read rate limit.
   useEffect(() => {
     if (!user || !boot) return undefined;
     let n = 0;
+    let busy = false;
     const tick = async () => {
-      if (document.hidden && !isDesktop) return;
+      if (busy || (document.hidden && !isDesktop)) return;
+      busy = true;
       n += 1;
       try {
-        const items = list(await call('approvals.list', { status: 'pending' }), 'approvals', 'requests').filter((a) => a.status === 'pending');
+        const p = await call('pulse');
+        const items = p?.pending ?? [];
         setPending(items.length);
+        setPendingItems(items);
+        setRevs((prev) => (JSON.stringify(prev) === JSON.stringify(p?.revs) ? prev : (p?.revs ?? {})));
+        setSettings((prev) => (prev && !!prev.global_pause !== !!p?.paused ? { ...prev, global_pause: !!p?.paused } : prev));
         if (!isDesktop) return;
         const seen = new Set(JSON.parse(localStorage.getItem(NOTIFIED_KEY) || '[]'));
         const fresh = items.filter((a) => !seen.has(a.id));
@@ -117,14 +126,16 @@ export default function AppShell() {
           invoke('notify_approval', { id: a.id, appName: a.agent_name || 'An app', kindLabel: kindLabel(a) }).catch(() => {});
         }
         if (fresh.length) localStorage.setItem(NOTIFIED_KEY, JSON.stringify([...seen].slice(-300)));
-        const acts = list(await call('activity.list', { limit: 5 }), 'activity', 'items');
-        trayRef.current.recent = acts.slice(0, 5).map((x) => `${x.actor || 'You'}: ${x.summary || x.type}`.slice(0, 80));
-        if (n % 4 === 0) setAgents(list(await call('agents.list'), 'agents'));
+        if (n % 6 === 1) {
+          const acts = list(await call('activity.list', { limit: 5 }), 'activity', 'items');
+          trayRef.current.recent = acts.slice(0, 5).map((x) => `${x.actor || 'You'}: ${x.summary || x.type}`.slice(0, 80));
+          setAgents(list(await call('agents.list'), 'agents'));
+        }
         pushTray();
-      } catch { /* badge/tray only */ }
+      } catch { /* badge/tray only */ } finally { busy = false; }
     };
-    if (isDesktop) tick();
-    const t = setInterval(tick, isDesktop ? 4000 : 5000);
+    tick();
+    const t = setInterval(tick, 5000);
     return () => clearInterval(t);
   }, [user, boot, pushTray]);
 
@@ -157,8 +168,8 @@ export default function AppShell() {
   };
 
   const ctx = useMemo(() => ({
-    user, boot, settings, agents, pending, setPending, refresh, refreshAgents, setAgents, updateSettings, setSettings,
-  }), [user, boot, settings, agents, pending, refresh, refreshAgents, updateSettings]);
+    user, boot, settings, agents, pending, setPending, pendingItems, revs, refresh, refreshAgents, setAgents, updateSettings, setSettings,
+  }), [user, boot, settings, agents, pending, pendingItems, revs, refresh, refreshAgents, updateSettings]);
 
   if (user === undefined || (!boot && !bootError)) {
     return (

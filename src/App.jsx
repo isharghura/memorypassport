@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import Landing from '@/pages/Landing';
 import Login from '@/pages/Login';
+import DesktopLink from '@/pages/DesktopLink';
 import AppShell from '@/app/AppShell';
 import Overview from '@/app/Overview';
 import Onboarding from '@/app/Onboarding';
@@ -18,6 +19,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/desktop-link" element={<DesktopLink />} />
       <Route path="/app" element={<AppShell />}>
         <Route index element={<Overview />} />
         <Route path="onboarding" element={<Onboarding />} />

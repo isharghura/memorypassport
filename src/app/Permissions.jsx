@@ -57,9 +57,9 @@ function PolicyControl({ value, inherited, onChange, busy }) {
 export default function Permissions() {
   const toast = useToast();
   const now = useNow(1000);
-  const { agents, setAgents, settings, updateSettings } = usePassport();
-  const grants = useOp('grants.list', {}, { poll: 15000 });
-  const policies = useOp('policies.list', {});
+  const { agents, setAgents, settings, updateSettings, revs } = usePassport();
+  const grants = useOp('grants.list', {}, { watch: revs?.Grant });
+  const policies = useOp('policies.list', {}, { watch: revs?.ActionPolicy });
   const [busy, run] = useAction(toast);
   const live = agents.filter((a) => a.status !== 'revoked');
   const locked = settings?.locked_categories || [];

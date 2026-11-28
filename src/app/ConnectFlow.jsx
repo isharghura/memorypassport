@@ -117,7 +117,7 @@ export function useVerification(agentId, active) {
       } catch (e) { setError(e); }
     };
     tick();
-    const t = setInterval(() => { if (!stop) tick(); }, 2500);
+    const t = setInterval(() => { if (!stop) tick(); }, 4000);
     return () => { stop = true; clearInterval(t); };
   }, [agentId, active, setAgents]);
   return { agent, error };

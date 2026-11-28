@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { call } from '@/api/passport';
 
 /**
- * Load an op; optionally poll. Returns { data, error, loading, reload, setData }.
- * Polling pauses while the tab is hidden and never overlaps requests.
+ * Load an op; optionally poll, or reload whenever `watch` changes (e.g. a server revision from `pulse`).
+ * Returns { data, error, loading, reload, setData }. Polling pauses while the tab is hidden and never overlaps requests.
  */
-export function useOp(op, args, { poll, enabled = true } = {}) {
+export function useOp(op, args, { poll, watch, enabled = true } = {}) {
   const [data, setData] = useState(undefined);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(enabled);
@@ -38,6 +38,13 @@ export function useOp(op, args, { poll, enabled = true } = {}) {
     }
     return () => { mounted.current = false; clearInterval(t); };
   }, [reload, poll, enabled]);
+
+  const lastWatch = useRef(watch);
+  useEffect(() => {
+    if (lastWatch.current === watch) return;
+    lastWatch.current = watch;
+    if (enabled) reload();
+  }, [watch, enabled, reload]);
 
   return { data, error, loading, reload, setData };
 }

@@ -5,6 +5,7 @@ import { Badge, Button, Card, EmptyState, ErrorState, Modal, PageHeader, Skeleto
 import { useToast } from '@/components/toast';
 import { timeAgo } from '@/lib/format';
 import { useAction, useOp } from '@/lib/hooks';
+import { usePassport } from './AppShell';
 
 const STATUS_TONE = { active: 'indigo', blocked: 'amber', done: 'green' };
 
@@ -27,7 +28,8 @@ function Steps({ title, items, done }) {
 
 export default function Tasks() {
   const toast = useToast();
-  const { data, error, loading, reload } = useOp('tasks.list', {}, { poll: 10000 });
+  const { revs } = usePassport();
+  const { data, error, loading, reload } = useOp('tasks.list', {}, { watch: revs?.Task });
   const tasks = list(data, 'tasks');
   const [confirm, setConfirm] = useState(null);
   const [busy, run] = useAction(toast);

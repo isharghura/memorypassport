@@ -17,10 +17,10 @@ function dayLabel(iso) {
 }
 
 export default function Activity() {
-  const { agents } = usePassport();
+  const { agents, revs } = usePassport();
   const [agentId, setAgentId] = useState('');
   const [outcome, setOutcome] = useState('all');
-  const { data, error, loading, reload } = useOp('activity.list', agentId ? { limit: 200, agent_id: agentId } : { limit: 200 }, { poll: 5000 });
+  const { data, error, loading, reload } = useOp('activity.list', agentId ? { limit: 200, agent_id: agentId } : { limit: 200 }, { poll: 15000, watch: `${revs?.ApprovalRequest}|${revs?.Memory}|${revs?.Grant}` });
   const items = list(data, 'activity', 'items');
   const filtered = outcome === 'all' ? items : items.filter((i) => (outcome === 'denied' ? ['denied', 'failed'].includes(i.outcome) : i.outcome === outcome));
 

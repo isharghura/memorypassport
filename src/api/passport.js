@@ -8,11 +8,29 @@ export class PassportError extends Error {
   }
 }
 
+// Read-only ops are safe to retry when Base44's per-user read rate limit briefly rejects them.
+const READ_OPS = new Set([
+  'bootstrap', 'pulse', 'memories.list', 'memories.search', 'memories.export', 'instructions.list', 'agents.list', 'grants.list',
+  'policies.list', 'approvals.list', 'activity.list', 'tasks.list', 'connector.info',
+]);
+const RETRY_DELAYS_MS = [1500, 3000, 6000];
+
 /**
  * Call the dashboard backend (`app` function). Returns `data` on success,
  * throws PassportError with the backend's code/message otherwise.
  */
 export async function call(op, args = {}) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await callOnce(op, args);
+    } catch (e) {
+      if (e?.code !== 'rate_limited' || !READ_OPS.has(op) || attempt >= RETRY_DELAYS_MS.length) throw e;
+      await new Promise((r) => { setTimeout(r, RETRY_DELAYS_MS[attempt]); });
+    }
+  }
+}
+
+async function callOnce(op, args) {
   let res;
   try {
     res = await base44.functions.invoke('app', { op, args });

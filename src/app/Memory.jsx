@@ -176,9 +176,9 @@ function MemoryDrawer({ memory, onClose, onChanged, onDeleted }) {
 
 export default function Memory() {
   const toast = useToast();
-  const { settings, refresh } = usePassport();
+  const { settings, refresh, revs } = usePassport();
   const [status, setStatus] = useState('active');
-  const { data, error, loading, reload, setData } = useOp('memories.list', { status });
+  const { data, error, loading, reload, setData } = useOp('memories.list', { status }, { watch: revs?.Memory });
   const memories = list(data, 'memories');
   const [cat, setCat] = useState('all');
   const [q, setQ] = useState('');

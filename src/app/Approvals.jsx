@@ -164,11 +164,11 @@ function HistoryRow({ a }) {
 export default function Approvals() {
   const toast = useToast();
   const now = useNow(1000);
-  const { setPending } = usePassport();
+  const { setPending, revs } = usePassport();
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState('pending');
-  const pending = useOp('approvals.list', { status: 'pending' }, { poll: 3000 });
-  const history = useOp('approvals.list', {}, { poll: tab === 'history' ? 5000 : 0 });
+  const pending = useOp('approvals.list', { status: 'pending' }, { watch: revs?.ApprovalRequest });
+  const history = useOp('approvals.list', {}, { watch: revs?.ApprovalRequest, enabled: tab === 'history' });
   const [busy, run] = useAction(toast);
   const items = list(pending.data, 'approvals', 'requests').filter((a) => a.status === 'pending')
     .sort((x, y) => new Date(y.created_date) - new Date(x.created_date));
