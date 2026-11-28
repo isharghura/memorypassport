@@ -39,6 +39,7 @@
       "enum": [
         "pending",
         "approved",
+        "executing",
         "denied",
         "expired",
         "executed",

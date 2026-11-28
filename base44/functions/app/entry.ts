@@ -4,7 +4,7 @@ import { createClientFromRequest } from "npm:@base44/sdk";
 import { secrets } from "base44:runtime";
 import { ACTIONS } from "../../shared/actions.ts";
 import { catLabel, logActivity } from "../../shared/activity.ts";
-import { applyChanges, approvalView, executeApprovedAction, type ResolvedChange } from "../../shared/approvals.ts";
+import { applyChanges, approvalView, claimLocalAction, completeLocalAction, executeApprovedAction, type ResolvedChange } from "../../shared/approvals.ts";
 import { CATEGORIES, isCategory, isGrantLive, POLICIES, PRESETS, SENSITIVE_CATEGORIES } from "../../shared/authz.ts";
 import { generateToken, sha256Hex } from "../../shared/crypto.ts";
 import {
@@ -116,11 +116,21 @@ const OPS: Record<string, (c: Ctx, a: Args) => Promise<unknown>> = {
   async pulse(c) {
     const s = await c.store.first("PassportSettings");
     const rows = await expireStale(c, await c.store.list("ApprovalRequest", { status: "pending" }, "-created_date", 50));
+    const approved = await c.store.list("ApprovalRequest", { status: "approved" }, "-created_date", 50);
     return {
       paused: !!s?.global_pause,
       pending: rows.filter((r) => r.status === "pending").map(approvalView),
+      // approved actions that only the user's desktop app can execute (see local_actions.claim)
+      local_ready: approved.filter((r) => r.kind === "action" && ACTIONS[r.action_type]?.local).map((r) => ({ id: r.id, action_type: r.action_type, agent_name: r.agent_name })),
       revs: Object.fromEntries(CACHEABLE.map((e) => [e, String(s?.[`rev_${e}`] ?? "0")])),
     };
+  },
+  // ---- device-executed actions (desktop app) ----
+  async "local_actions.claim"(c, a) {
+    return claimLocalAction(c.store, a.id);
+  },
+  async "local_actions.complete"(c, a) {
+    return { approval: approvalView(await completeLocalAction(c.store, a.id, a.ok, a.detail)) };
   },
 
   // ---- memories ----

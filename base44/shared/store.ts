@@ -180,6 +180,7 @@ export class NotFound extends Error {
 export const DEFAULT_GLOBAL_POLICIES: Record<string, "ALLOW" | "ASK" | "DENY"> = {
   "email.send": "ASK",
   "travel.book_stay": "ASK",
+  "linkedin.send_message": "ASK",
 };
 
 /** Find or create PassportSettings + default global action policies. */

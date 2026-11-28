@@ -47,10 +47,23 @@ function StayPreview({ p }) {
   );
 }
 
+function LinkedInPreview({ p }) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-zinc-200 bg-white">
+      <div className="space-y-1 border-b border-zinc-100 bg-zinc-50/70 px-4 py-2.5 text-[12.5px]">
+        <div className="flex gap-2"><span className="w-14 text-zinc-500">To</span><span className="font-medium text-zinc-900">{p.recipient_name}</span><span className="truncate text-zinc-500">{p.profile_url}</span></div>
+        <div className="flex items-center gap-2"><span className="w-14 text-zinc-500">Via</span><span className="text-zinc-800">LinkedIn, sent by Memory Passport on this Mac from your signed-in Safari</span></div>
+      </div>
+      <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap px-4 py-3 font-sans text-[13px] leading-relaxed text-zinc-800 scrollbar-thin">{p.message}</pre>
+    </div>
+  );
+}
+
 function Details({ a }) {
   const p = a.params || {};
   if (a.kind === 'action' && a.action_type === 'email.send') return <EmailPreview p={p} />;
   if (a.kind === 'action' && a.action_type === 'travel.book_stay') return <StayPreview p={p} />;
+  if (a.kind === 'action' && a.action_type === 'linkedin.send_message') return <LinkedInPreview p={p} />;
   if (a.kind === 'memory_access') {
     return (
       <div className="rounded-lg border border-zinc-200 bg-white px-4 py-3 text-[13px]">
@@ -143,13 +156,16 @@ function HistoryRow({ a }) {
         <p className="mt-0.5 truncate text-[12px] text-zinc-500">
           {a.kind === 'action' && a.action_type === 'email.send' && a.params ? `To ${a.params.to} — “${a.params.subject}”` : null}
           {a.kind === 'action' && a.action_type === 'travel.book_stay' && a.params ? `${a.params.listing}, ${a.params.check_in} → ${a.params.check_out} (sandbox)` : null}
+          {a.kind === 'action' && a.action_type === 'linkedin.send_message' && a.params ? `To ${a.params.recipient_name} on LinkedIn — “${a.params.message.slice(0, 80)}”` : null}
           {a.kind === 'memory_access' && a.params ? `${a.params.access} ${categoryLabel(a.params.category)}${a.decision_mode ? ` · ${a.decision_mode === 'persistent' ? 'always' : 'temporary'}` : ''}` : null}
           {a.kind === 'permission_change' && (a.params?.changes || []).map(describeChange).join('; ')}
         </p>
         {a.error && <p className="mt-1 text-[12px] text-rose-700">Error: {a.error}</p>}
+        {a.status === 'approved' && r?.awaiting_device && <p className="mt-1 text-[12px] text-indigo-700">Approved, waiting for the Memory Passport app on your Mac to run it</p>}
+        {a.status === 'executing' && <p className="mt-1 text-[12px] text-indigo-700">Running on your Mac…</p>}
         {r && a.status === 'executed' && (
           <p className="mt-1 text-[12px] text-emerald-700">
-            {r.sent ? `Email sent to ${r.to}` : r.sandbox ? `Sandbox booking recorded (${r.booking_id})` : `Result: ${JSON.stringify(r).slice(0, 160)}`}
+            {r.sent ? `Email sent to ${r.to}` : r.sandbox ? `Sandbox booking recorded (${r.booking_id})` : r.device ? (r.detail || 'Done on your Mac') : `Result: ${JSON.stringify(r).slice(0, 160)}`}
           </p>
         )}
       </div>
@@ -195,6 +211,7 @@ export default function Approvals() {
     const s = r?.status || r?.approval?.status;
     if (decision === 'deny') return 'Denied — the app has been told';
     if (s === 'executed') return a.action_type === 'email.send' ? 'Approved and email sent' : 'Approved and executed';
+    if (s === 'approved' && (r?.result?.awaiting_device || r?.approval?.result?.awaiting_device)) return 'Approved — your Mac is sending it now';
     if (s === 'failed') return `Approved, but execution failed: ${r?.error || r?.approval?.error || 'see history'}`;
     return 'Approved';
   });

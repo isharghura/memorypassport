@@ -101,6 +101,35 @@ export default function AppShell() {
 
   useEffect(() => { if (boot) pushTray(); }, [boot, settings?.global_pause, pending, agents, pushTray]);
 
+  // ---- Desktop: run approved device actions (e.g. LinkedIn messages) on this Mac ----
+  // The server re-checks and hands each approved action to exactly one claimer; we never retry a claimed action.
+  const localSeen = useRef(new Set());
+  const runLocal = useCallback(async (item) => {
+    if (localSeen.current.has(item.id)) return;
+    localSeen.current.add(item.id);
+    let claimed;
+    try {
+      claimed = await call('local_actions.claim', { id: item.id });
+    } catch { return; } // already claimed elsewhere, expired, or blocked (server records the failure)
+    let res;
+    try {
+      res = await invoke('run_local_action', { actionType: claimed.action_type, params: claimed.params });
+    } catch (e) {
+      res = { ok: false, detail: `Desktop app could not run it: ${String(e?.message || e).slice(0, 200)}` };
+    }
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      try {
+        await call('local_actions.complete', { id: item.id, ok: !!res?.ok, detail: res?.detail || '' });
+        break;
+      } catch (e) {
+        if (e?.code !== 'rate_limited') break;
+        await new Promise((r) => { setTimeout(r, 2000 * (attempt + 1)); });
+      }
+    }
+    if (res?.ok) toast.success(`${item.agent_name || 'An app'}: ${res.detail || 'done'}`);
+    else toast.error(new Error(`${item.agent_name || 'An app'}: ${res?.detail || 'action failed'}`));
+  }, [toast]);
+
   // One cheap `pulse` poll drives the pending badge, pause state, page refreshes (via revs), tray and notifications.
   // Pages watch `revs` instead of polling on their own, which keeps us under Base44's per-user read rate limit.
   useEffect(() => {
@@ -126,6 +155,7 @@ export default function AppShell() {
           invoke('notify_approval', { id: a.id, appName: a.agent_name || 'An app', kindLabel: kindLabel(a) }).catch(() => {});
         }
         if (fresh.length) localStorage.setItem(NOTIFIED_KEY, JSON.stringify([...seen].slice(-300)));
+        for (const la of p?.local_ready ?? []) runLocal(la);
         if (n % 6 === 1) {
           const acts = list(await call('activity.list', { limit: 5 }), 'activity', 'items');
           trayRef.current.recent = acts.slice(0, 5).map((x) => `${x.actor || 'You'}: ${x.summary || x.type}`.slice(0, 80));
@@ -137,7 +167,7 @@ export default function AppShell() {
     tick();
     const t = setInterval(tick, 5000);
     return () => clearInterval(t);
-  }, [user, boot, pushTray]);
+  }, [user, boot, pushTray, runLocal]);
 
   useEffect(() => {
     if (!isDesktop) return undefined;

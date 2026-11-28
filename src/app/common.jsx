@@ -68,6 +68,7 @@ export function kindLabel(a) {
   if (a.kind === 'action') {
     if (a.action_type === 'email.send') return 'send an email';
     if (a.action_type === 'travel.book_stay') return 'book accommodation (sandbox)';
+    if (a.action_type === 'linkedin.send_message') return 'send a LinkedIn message';
     return `run ${a.action_type}`;
   }
   if (a.kind === 'memory_access') {

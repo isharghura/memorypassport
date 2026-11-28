@@ -76,6 +76,7 @@ Restriction = removes access or makes a policy stricter (DENY > ASK > ALLOW). An
 |---|---|---|---|
 | `email.send` | { to, subject, body } | ASK | Base44 `Core.SendEmail`. `to` must be in PassportSettings.email_recipients (team test inbox). Real email. |
 | `travel.book_stay` | { listing, check_in, check_out, total_usd } | ASK | **Sandbox**: creates a `SandboxBooking` record. No real booking. |
+| `linkedin.send_message` | { recipient_name, profile_url (https://www.linkedin.com/in/<slug>/), message } | ASK | **Device-executed**: after approval the server re-checks and leaves it `approved` (`result.awaiting_device`); the user's desktop app claims it (`local_actions.claim`: approved → executing, single use, same re-checks, 15-min window), sends it through the user's signed-in Safari, and reports `local_actions.complete` (executed/failed). Never retried. |
 
 Effective policy = strictest(global, agent-specific). Missing → ASK. Approval binds: owner, agent, action_type, params_hash (sha256 of canonical JSON), expires_at (15 min). On approval the **server** executes the stored params (agent never resubmits), after re-checking: agent active, not paused, effective policy ≠ DENY, not expired, status transition `pending→approved→executed|failed` single-use. No automatic retry.
 

@@ -12,6 +12,8 @@ export interface ActionDef {
   description: string;
   params_schema: Record<string, string>;
   sandbox: boolean;
+  /** Executed on the user's own device by the Memory Passport desktop app (after server-side approval and re-checks), not by the server. */
+  local?: boolean;
   /** Returns normalized params or an error message. Pure. */
   validate(params: unknown): { ok: true; params: Record<string, unknown> } | { ok: false; error: string };
   /** Settings-dependent precondition (e.g. allow-listed recipients). Returns an error message or null. */
@@ -96,6 +98,26 @@ export const ACTIONS: Record<string, ActionDef> = {
     async execute(p, ctx) {
       const b = await ctx.store.create("SandboxBooking", { ...p, agent_name: ctx.agentName, approval_id: ctx.approvalId });
       return { sandbox: true, booking_id: b.id, listing: p.listing, check_in: p.check_in, check_out: p.check_out, total_usd: p.total_usd };
+    },
+  },
+  "linkedin.send_message": {
+    description: "Send a LinkedIn message as the user. Executed on the user's Mac by the Memory Passport desktop app through their signed-in Safari, only after approval.",
+    params_schema: { recipient_name: "string 1..100", profile_url: "https://www.linkedin.com/in/<slug>/", message: "string 1..2000" },
+    sandbox: false,
+    local: true,
+    validate: wrap((p) => {
+      onlyKeys(p, ["recipient_name", "profile_url", "message"]);
+      const profile_url = str(p.profile_url, "profile_url", 10, 200);
+      if (!/^https:\/\/www\.linkedin\.com\/in\/[A-Za-z0-9_%-]{1,100}\/?$/.test(profile_url)) {
+        throw new Error("profile_url must look like https://www.linkedin.com/in/<slug>/");
+      }
+      return { recipient_name: str(p.recipient_name, "recipient_name", 1, 100), profile_url, message: str(p.message, "message", 1, 2000) };
+    }),
+    precheck: () => null,
+    consequences: (p) =>
+      `Sends a real LinkedIn message from your account to ${p.recipient_name} (${p.profile_url}), ${String(p.message).length} chars. Runs on your Mac via the Memory Passport app and Safari.`,
+    execute() {
+      return Promise.reject(new Error("local action: executed by the desktop app"));
     },
   },
 };

@@ -36,6 +36,7 @@ export const PRESETS = [
 export const ACTIONS = [
   { id: 'email.send', label: 'Send email', desc: 'Sends a real email via Base44 to recipients on your allow-list.' },
   { id: 'travel.book_stay', label: 'Book accommodation', sandbox: true, desc: 'Sandbox only — records a simulated booking. No real reservation is made.' },
+  { id: 'linkedin.send_message', label: 'Send LinkedIn message', desc: 'Runs on your Mac: the desktop app sends it from your signed-in Safari after you approve.' },
 ];
 export const ACTION = Object.fromEntries(ACTIONS.map((a) => [a.id, a]));
 export const actionLabel = (id) => ACTION[id]?.label || id;

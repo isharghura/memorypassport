@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 
 const ToastCtx = createContext(null);
@@ -12,11 +12,11 @@ export function ToastProvider({ children }) {
     setToasts((t) => [...t.slice(-3), { id, message, type }]);
     setTimeout(() => dismiss(id), type === 'error' ? 6000 : ms);
   }, [dismiss]);
-  const api = {
+  const api = useMemo(() => ({
     success: (m) => push(m, 'success'),
     error: (e) => push(typeof e === 'string' ? e : e?.message || 'Something went wrong', 'error'),
     info: (m) => push(m, 'info'),
-  };
+  }), [push]);
   const icon = { success: CheckCircle2, error: AlertCircle, info: Info };
   const color = { success: 'text-emerald-500', error: 'text-rose-500', info: 'text-indigo-500' };
   return (

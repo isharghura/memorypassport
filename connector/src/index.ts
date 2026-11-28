@@ -233,7 +233,7 @@ tool(
 
 tool(
   "request_action",
-  "Request a consequential real-world operation (e.g. email.send, travel.book_stay [SANDBOX: records a booking, no real reservation]). Call list_actions first for params. Prepare the full content first, then request with a clear reason. Policy ALLOW executes now; ASK returns a pending request — tell the user to approve it in the dashboard, then poll get_approval_status; DENY means don't. The server executes the exact approved params; never resubmit or retry on your own.",
+  "Request a consequential real-world operation (e.g. email.send, linkedin.send_message [runs on the user's Mac via the Memory Passport desktop app after approval], travel.book_stay [SANDBOX: records a booking, no real reservation]). Call list_actions first for params. Prepare the full content first, then request with a clear reason. Policy ALLOW executes now; ASK returns a pending request — tell the user to approve it in Memory Passport, then poll get_approval_status (status 'approved' with awaiting_device means the user's Mac is about to run it; 'executed' means done); DENY means don't. Memory Passport executes the exact approved params; never resubmit or retry on your own.",
   {
     action_type: z.string().min(1).describe("Action type from list_actions, e.g. 'email.send'."),
     params: z.record(z.string(), z.unknown()).describe("Action params, e.g. email.send: {to, subject, body}; travel.book_stay: {listing, check_in, check_out, total_usd}."),
