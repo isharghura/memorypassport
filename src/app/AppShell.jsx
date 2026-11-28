@@ -110,7 +110,11 @@ export default function AppShell() {
     let claimed;
     try {
       claimed = await call('local_actions.claim', { id: item.id });
-    } catch { return; } // already claimed elsewhere, expired, or blocked (server records the failure)
+    } catch (e) {
+      // Transient (rate limit / network): try again on the next pulse. Definitive refusals (already claimed, expired, blocked) are final.
+      if (['rate_limited', 'network', 'internal'].includes(e?.code)) localSeen.current.delete(item.id);
+      return;
+    }
     let res;
     try {
       res = await invoke('run_local_action', { actionType: claimed.action_type, params: claimed.params });

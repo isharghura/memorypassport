@@ -34,6 +34,10 @@ rules all live in the Memory Passport backend; the app adds native features on t
   `memory-passport`, account = app type) instead of the config file. The connector (`~/.memory-passport/
   memory-passport-mcp.mjs`) reads it with `security find-generic-password` via `MEMORY_PASSPORT_TOKEN_KEYCHAIN`.
 - **Launch at login**: off by default; enable it in Settings (uses a LaunchAgent).
+- **Approved local actions** (LinkedIn messages): after you approve a `linkedin.send_message` request, the app sends
+  it from your signed-in Safari — opens the recipient's profile in a new tab, checks the profile name, opens the
+  chat, enters exactly the approved text, clicks Send once and confirms it appears in the conversation. It never
+  retries; if delivery can't be confirmed it tells you to check LinkedIn.
 - Single instance: launching it again focuses the running window.
 - **Browser sign-in**: the app opens your default browser at `/desktop-link?state=<random>`; after you sign in there,
   the site hands the session back via `memorypassport://auth?token=…&state=…`. The app accepts only the link whose
@@ -53,6 +57,9 @@ block them.
 - Browser sign-in needs the app to be the registered handler for `memorypassport://` (macOS does this when the app is
   in /Applications and has been opened once). If the app quits mid-sign-in, start again from the app.
 - Notifications need permission on first use (System Settings → Notifications → Memory Passport).
+- LinkedIn actions need Safari signed in to LinkedIn, Safari → Settings → Developer → **Allow JavaScript from Apple
+  Events**, and allowing "Memory Passport wants to control Safari" on first use (System Settings → Privacy & Security →
+  Automation). They depend on LinkedIn's current page structure and may break when LinkedIn changes it.
 - Requires an internet connection; when the dashboard is unreachable at launch the app shows an offline page with Retry.
 - The menu bar shows only what the dashboard last reported; it updates while the app is running and signed in.
 
@@ -82,6 +89,7 @@ The dashboard detects `window.__TAURI__` and calls these commands (granted to th
 | `get_autostart` / `set_autostart` | — / `{ enabled }` | `bool` |
 | `app_info` | — | `{ version, platform }` |
 | `begin_browser_login` | — | opens the system browser for sign-in; the result arrives via deep link |
+| `run_local_action` | `{ actionType, params }` (`linkedin.send_message`: `profile_url`, `recipient_name`, `message`) | `{ ok, detail }` |
 
 Events to the dashboard: `mp://navigate` `{ path }` and `mp://set-pause` `{ paused }`.
 

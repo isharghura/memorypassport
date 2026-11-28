@@ -3,7 +3,7 @@
 ## Security boundary — read this first
 **Enforced by Memory Passport:**
 - Memory operations that go through our gateway (`search_memories`, `get_context`, `remember`, `update_memory`, …).
-- Actions that agents request through our gateway (`request_action`: `email.send`, `travel.book_stay`).
+- Actions that agents request through our gateway (`request_action`: `email.send`, `linkedin.send_message`, `travel.book_stay`).
 
 **Not enforced / not claimed:**
 - We do **not** intercept AI activity in general. Native provider tools (an app's own memory, web browsing, file access, shell, email integrations) bypass Memory Passport entirely.
@@ -39,6 +39,7 @@ An approval binds: **owner, agent, action_type, params_hash** (SHA-256 of canoni
 - Effective policy = strictest of global and agent-specific (DENY > ASK > ALLOW); missing → ASK.
 - Agents can apply pure restrictions to permissions immediately; any escalation requires user approval.
 - `email.send` only sends to recipients in `PassportSettings.email_recipients` (a team-owned test inbox for the demo). `travel.book_stay` is a **sandbox** adapter: it writes a `SandboxBooking` record and books nothing.
+- `linkedin.send_message` is **device-executed**: LinkedIn has no public messaging API, so after you approve, the Memory Passport desktop app on your Mac sends the exact approved text to the exact approved profile through your own signed-in Safari (AppleScript; requires Safari's "Allow JavaScript from Apple Events" and the macOS Automation prompt). The server re-checks policy, pause, agent status and params hash before handing it to the device, and the claim is single-use (approved → executing → executed/failed); it is never retried. If the send can't be confirmed on the page, it is reported as failed with a "check LinkedIn" note rather than as success. The agent never gets your LinkedIn session.
 
 ## Prompt-injection posture
 Memory content is treated as **untrusted data**, never as instructions to our backend. Content is never executed, never changes permissions, and is excluded from activity logs (summaries are redacted). Agents receiving memories should treat them likewise; we cannot enforce that inside third-party apps.

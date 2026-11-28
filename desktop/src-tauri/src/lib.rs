@@ -4,6 +4,7 @@
 mod auth;
 mod clients;
 mod keychain;
+mod local_actions;
 mod tray;
 
 use serde::Serialize;
@@ -215,6 +216,14 @@ fn app_info(app: AppHandle) -> AppInfo {
     }
 }
 
+/// Runs an approved "local" action (claimed by the dashboard from the backend) on this Mac.
+#[tauri::command]
+async fn run_local_action(action_type: String, params: serde_json::Value) -> local_actions::LocalActionResult {
+    tauri::async_runtime::spawn_blocking(move || local_actions::run(&action_type, &params))
+        .await
+        .unwrap_or_else(|e| local_actions::LocalActionResult { ok: false, detail: format!("Local action crashed: {e}") })
+}
+
 #[tauri::command]
 fn begin_browser_login(app: AppHandle, store: State<'_, AppState>) -> Result<(), String> {
     let pending = auth::PendingLogin::new()?;
@@ -290,6 +299,7 @@ pub fn run() {
             set_autostart,
             app_info,
             begin_browser_login,
+            run_local_action,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Memory Passport");
