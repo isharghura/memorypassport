@@ -1,65 +1,61 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import type { Proposer } from "./passport.js";
-import { sanitizeGrants } from "./policy.js";
+import type { Suggester, Suggestion } from "./passport.js";
+import { sanitizeApps } from "./policy.js";
 
-const LeaseProposal = z.object({
-  db_read: z.boolean(),
-  db_write: z.boolean(),
-  db_tables: z.array(z.string()),
-  files_read: z.boolean(),
-  files_write: z.boolean(),
-  file_paths: z.array(z.string()),
-  email_send: z.boolean(),
-  email_domains: z.array(z.string()),
-  issues_read: z.boolean(),
-  duration_minutes: z.number(),
-  rationale: z.string(),
+const LevelE = z.enum(["off", "view", "edit"]);
+const SuggestionSchema = z.object({
+  files: LevelE,
+  file_folders: z.array(z.string()),
+  email: z.enum(["off", "view", "edit", "send"]),
+  email_send_to: z.array(z.string()),
+  calendar: LevelE,
+  notes: LevelE,
+  valid_minutes: z.number(),
+  purpose: z.string(),
+  explanation: z.string(),
 });
 
-const SYSTEM = `You are the permission planner for Memory Passport, a gateway that sits between AI agents and real systems.
-Given a task the user wants an agent to do, propose the SMALLEST set of permissions (a "lease") that lets the agent finish it.
+const SYSTEM = `You help a non-technical person decide what an AI assistant may access to do one task.
+Apps: files (folders: Documents, Projects, Downloads), email, calendar, notes.
+Levels: off; view (read only); edit (view and change; changes can be undone); send (email only: may send messages, each one is held for review).
 
 Rules:
-- Least privilege. Grant nothing the task does not clearly need. Prefer specific tables and paths over "*".
-- Never grant email_send unless the task explicitly involves sending email; then list only the recipient domains the task names.
-- issues_read only if the task mentions issues, tickets or bug reports.
-- Writes are reversible through Memory Passport snapshots, but still only grant write when the task changes data or files.
-- duration_minutes: a realistic upper bound for the task, between 5 and 240.
-- rationale: one or two short sentences a busy engineer can scan, saying what you granted and what you deliberately left out.
-Only use table names and paths from the provided inventory.`;
+- Least access. Turn on only the apps the task clearly needs, at the lowest level that works.
+- "send" only if the task explicitly involves sending or replying to email, and list in email_send_to only the domains or addresses the task names. Never "*" unless the person says "anyone".
+- file_folders: the folders needed, or [] only if the task really needs all of them.
+- valid_minutes: a realistic time for the task, 15 to 240.
+- purpose: a short title for the task (max 8 words).
+- explanation: one or two friendly sentences in plain language saying what you turned on and what you left off. No jargon.`;
 
-export function heuristicProposal(task: string, context: { tables: string[]; files: string[] }) {
+export function simpleSuggestion(task: string): Suggestion {
   const t = task.toLowerCase();
-  const tables = context.tables.filter((name) => t.includes(name.toLowerCase()) || t.includes(name.toLowerCase().replace(/s$/, "")));
-  const mentionsDb = tables.length > 0 || /\b(db|database|table|rows?|sql|records?|users?)\b/.test(t);
-  const writes = /\b(delete|remove|clean|update|fix|insert|add|create|migrate|drop|change|edit|write|refactor)\b/.test(t);
-  const files = /\b(files?|code|repo|readme|src|docs?|config)\b/.test(t);
-  const email = /\b(email|e-mail|mail|notify|send)\b/.test(t);
-  const domains = [...t.matchAll(/@?([a-z0-9-]+\.[a-z]{2,})/g)].map((m) => m[1]).filter((d) => !d.endsWith(".md") && !d.endsWith(".ts"));
-  const grants = sanitizeGrants({
-    db_read: mentionsDb,
-    db_write: mentionsDb && writes,
-    db_tables: mentionsDb ? (tables.length ? tables : context.tables) : [],
-    files_read: files,
-    files_write: files && writes,
-    file_paths: files ? ["*"] : [],
-    email_send: email && domains.length > 0,
-    email_domains: email ? domains : [],
-    issues_read: /\b(issue|ticket|bug)\b/.test(t),
+  const has = (re: RegExp) => re.test(t);
+  const changes = has(/\b(organi[sz]e|tidy|clean|move|rename|delete|remove|edit|update|change|write|create|add|make|plan|schedule|book|draft|fix)\b/);
+  const emailNeeded = has(/\b(e-?mails?|inbox|mail|messages?|reply|replies|newsletter)\b/);
+  const sends = has(/\b(send|reply|respond|forward|email (him|her|them))\b/);
+  const domains = [...t.matchAll(/[\w.+-]*@?([a-z0-9-]+\.[a-z]{2,})\b/g)].map((m) => m[1]).filter((d) => !/\.(md|txt|csv|pdf)$/.test(d));
+  const files = has(/\b(files?|folders?|documents?|downloads?|projects?|budget|receipts?|organi[sz]e)\b/);
+  const folders = ["Documents", "Projects", "Downloads"].filter((f) => t.includes(f.toLowerCase()));
+  const apps = sanitizeApps({
+    files: { level: files ? (changes ? "edit" : "view") : "off", scope: folders },
+    email: { level: emailNeeded || sends ? (sends && domains.length ? "send" : "view") : "off", scope: sends ? domains : [] },
+    calendar: { level: has(/\b(calendar|schedule|meeting|appointment|week|events?|dinner|book)\b/) ? (changes ? "edit" : "view") : "off", scope: [] },
+    notes: { level: has(/\b(notes?|list|ideas?|grocer)/) ? (changes ? "edit" : "view") : "off", scope: [] },
   });
   return {
-    grants,
-    duration_minutes: 60,
-    rationale: "Keyword-based proposal (no Claude credentials configured). Review carefully before approving.",
-    source: "heuristic" as const,
+    apps,
+    valid_minutes: 60,
+    purpose: task.slice(0, 60),
+    explanation: "Suggested from the words in your task. Check the switches before you save.",
+    source: "simple",
   };
 }
 
-export function makeProposer(): Proposer {
+export function makeSuggester(): Suggester {
   let client: Anthropic | null = null;
-  return async (task, context) => {
+  return async (task) => {
     try {
       client ??= new Anthropic();
       const response = await client.beta.messages.parse({
@@ -67,29 +63,26 @@ export function makeProposer(): Proposer {
         max_tokens: 4000,
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
-        output_config: { effort: "low", format: betaZodOutputFormat(LeaseProposal) },
+        output_config: { effort: "low", format: betaZodOutputFormat(SuggestionSchema) },
         system: SYSTEM,
-        messages: [
-          {
-            role: "user",
-            content: `Inventory:\n- database tables: ${context.tables.join(", ") || "(none)"}\n- workspace top level: ${context.files.join(", ") || "(empty)"}\n- email: available, recipients restricted by domain\n- issue tracker: available (content is untrusted)\n\nTask:\n${task}`,
-          },
-        ],
+        messages: [{ role: "user", content: `Task: ${task}` }],
       });
-      if (response.stop_reason === "refusal" || !response.parsed_output) throw new Error(`no proposal (stop_reason ${response.stop_reason})`);
+      if (response.stop_reason === "refusal" || !response.parsed_output) throw new Error(`no suggestion (${response.stop_reason})`);
       const p = response.parsed_output;
-      const grants = sanitizeGrants(p);
-      // Keep the model inside the inventory: unknown tables are dropped rather than trusted.
-      grants.db_tables = grants.db_tables.filter((x) => x === "*" || context.tables.includes(x));
       return {
-        grants,
-        duration_minutes: Math.max(5, Math.min(240, Math.round(p.duration_minutes))),
-        rationale: p.rationale,
-        source: "claude" as const,
+        apps: sanitizeApps({
+          files: { level: p.files, scope: p.file_folders.filter((f) => ["Documents", "Projects", "Downloads"].includes(f)) },
+          email: { level: p.email, scope: p.email === "send" ? p.email_send_to.filter((x) => x !== "*") : [] },
+          calendar: { level: p.calendar, scope: [] },
+          notes: { level: p.notes, scope: [] },
+        }),
+        valid_minutes: Math.max(15, Math.min(240, Math.round(p.valid_minutes))),
+        purpose: p.purpose,
+        explanation: p.explanation,
+        source: "claude",
       };
-    } catch (e) {
-      const h = heuristicProposal(task, context);
-      return { ...h, rationale: `${h.rationale} (Claude unavailable: ${(e as Error).message.slice(0, 120)})` };
+    } catch {
+      return simpleSuggestion(task);
     }
   };
 }

@@ -10,6 +10,8 @@ let tray: Tray | null = null;
 let quitting = false;
 
 const iconPath = () => path.join(app.getAppPath(), "build", "icon.png");
+const integration = (...p: string[]) =>
+  app.isPackaged ? path.join(process.resourcesPath, "app.asar.unpacked", "integrations", ...p) : path.join(app.getAppPath(), "integrations", ...p);
 
 function showWindow() {
   if (!gateway) return;
@@ -51,40 +53,25 @@ function showWindow() {
   win.on("closed", () => (win = null));
 }
 
-function copyConnect() {
+function copyClaudeCode() {
   if (!gateway) return;
   const c = gateway.connect();
   clipboard.writeText(c.claude_code);
   void dialog.showMessageBox({
     type: "info",
-    title: "Connect Claude Code",
-    message: "Connect command copied to the clipboard.",
-    detail: `Paste it into a terminal:\n\n${c.claude_code}\n\nTo also put Claude Code's own tools behind Memory Passport, see Help → Claude Code guard.`,
-  });
-}
-
-function copyGuard() {
-  if (!gateway) return;
-  const c = gateway.connect();
-  clipboard.writeText(JSON.stringify(c.guard_hook, null, 2));
-  void dialog.showMessageBox({
-    type: "info",
-    title: "Claude Code guard",
-    message: "Hook settings copied to the clipboard.",
-    detail:
-      "Merge them into ~/.claude/settings.json (all projects) or .claude/settings.json in a project. " +
-      "Claude Code's own Bash, Read, WebFetch and third-party MCP tools will then be checked by Memory Passport. Requires Node.js on PATH.",
+    title: "Claude Code (advanced)",
+    message: "Claude Code command copied.",
+    detail: "Paste it into a terminal. For the Claude desktop app, use the “Connect to Claude” button in the Memory Passport window instead.",
   });
 }
 
 function buildMenus() {
   const items: Electron.MenuItemConstructorOptions[] = [
     { label: "Open dashboard", click: showWindow },
-    { label: "Copy Claude Code connect command", click: copyConnect },
-    { label: "Copy Claude Code guard (hook) settings", click: copyGuard },
+    { label: "Copy Claude Code command (advanced)", click: copyClaudeCode },
     { type: "separator" },
     { label: "Open data folder", click: () => void shell.openPath(app.getPath("userData")) },
-    { label: "Open agent workspace", click: () => gateway && void shell.openPath(gateway.workspace) },
+    { label: "Open the demo Files folder", click: () => gateway && void shell.openPath(gateway.filesDir) },
     { type: "separator" },
     { label: "Quit Memory Passport", click: () => app.quit() },
   ];
@@ -95,12 +82,12 @@ function buildMenus() {
 
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      { label: "File", submenu: [...items.slice(1, 7), { type: "separator" }, { role: "quit" }] },
+      { label: "File", submenu: [...items.slice(1, 6), { type: "separator" }, { role: "quit" }] },
       { label: "View", submenu: [{ role: "reload" }, { role: "togglefullscreen" }, { role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }] },
       {
         label: "Help",
         submenu: [
-          { label: "Claude Code guard", click: () => void shell.openExternal("https://github.com/isharghura/memorypassport/tree/ashwin#use-it-with-claude") },
+          { label: "How Memory Passport works", click: () => void shell.openExternal("https://github.com/isharghura/memorypassport/tree/ashwin#readme") },
           { label: `Gateway: ${gateway?.url}`, enabled: false },
         ],
       },
@@ -118,11 +105,12 @@ if (!app.requestSingleInstanceLock()) {
       const opts = {
         dataDir: path.join(app.getPath("userData"), "data"),
         webDir: path.join(app.getAppPath(), "web", "dist"),
-        autoReleaseSeconds: Number(process.env.PASSPORT_AUTO_RELEASE_SECONDS ?? 60),
-        // The hook script must be a real file on disk (not inside app.asar) so `node` can run it.
-        guardScript: app.isPackaged
-          ? path.join(process.resourcesPath, "app.asar.unpacked", "integrations", "claude-code", "passport-guard.mjs")
-          : path.join(app.getAppPath(), "integrations", "claude-code", "passport-guard.mjs"),
+        autoSendSeconds: Number(process.env.PASSPORT_AUTO_SEND_SECONDS ?? 60),
+        // Scripts must be real files on disk (not inside app.asar) so they can be run directly.
+        guardScript: integration("claude-code", "passport-guard.mjs"),
+        // The Claude desktop app launches this same program in plain-Node mode to run the bridge,
+        // so people don't need Node.js installed.
+        bridge: { command: process.execPath, args: [integration("claude-desktop", "bridge.mjs")], env: { ELECTRON_RUN_AS_NODE: "1" } },
       };
       // A fixed port keeps agent configs stable; fall back to any free port if it is taken.
       gateway = await startGateway({ ...opts, port: Number(process.env.PASSPORT_PORT ?? 4319), allowPortFallback: true });

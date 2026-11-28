@@ -1,134 +1,81 @@
 # Memory Passport
 
-**Give AI agents real access without irreversible mistakes.**
+**You decide what your AI can see and do.**
 
-Memory Passport is an MCP gateway that sits between AI agents (Claude Code, Cursor, any MCP client) and the systems they touch: a Postgres database, a file workspace, email and an issue tracker. Most permission systems ask "allow or deny?" on every call, and people end up clicking "allow" without reading. Memory Passport asks a different question: **can this action be undone, and if not, has a human seen it?**
+Memory Passport is a security layer that sits between an AI assistant (like the Claude app) and your apps: **Email, Files, Calendar and Notes**. The assistant can only reach your apps *through* Memory Passport, and every assistant has a **passport** that says, app by app, exactly what it's allowed to do.
 
-| What the agent does | What Memory Passport does |
+Built for people who aren't technical: no settings files, no jargon, just switches.
+
+## The passport
+
+For each app you choose one of:
+
+| | What it means |
 |---|---|
-| Anything outside the task lease | **Denied.** The user gets a one-click "grant this?" request. |
-| Reads (SQL `SELECT`, files, issues) | **Allowed and logged.** SQL runs in a `READ ONLY` transaction. The session is tainted *private* or *untrusted*. |
-| Destructive writes (`DELETE`, `UPDATE`, `INSERT`, `DROP`, `TRUNCATE`, file write/delete) | **Snapshotted first, then executed.** One-click **Undo** in the timeline. |
-| Writes Memory Passport can't undo (`ALTER`, triggers, multi-level cascades, PK changes, >5000 rows, unparseable SQL) | **Held** in the outbox until a human executes or rejects them. |
-| Outbound email | **Always queued.** Clean sessions auto-send after a delay. Anything sent after the agent read private or untrusted data waits for a human and is flagged high risk. |
+| **Off** | The assistant can't see or touch it. |
+| **Can look** | It can read, but can't change anything. |
+| **Can change** | It can make changes, and **every change can be undone** with one click. |
+| **Can send** (email only) | It can send email, but only to people you list, and each message **waits in your outbox** first. |
 
-### Task leases
-You describe the task once ("clean up the QA test accounts in `customers`"). Claude proposes the smallest set of permissions it needs (tables, paths, email domains, duration). You edit it if needed and approve once. When the lease expires, access ends. Agents can't approve, widen or extend their own lease: no MCP tool does that, and agent tokens are rejected by the admin API.
+You can also limit which **folders** it can use, choose **how long** the passport lasts (30 minutes to "until I turn it off"), and start from a **quick start** preset ("Catch up on email", "Tidy my files", "Plan my week"). Or type what you want help with and get a suggested passport.
 
-## Use it with Claude
+## What happens when the assistant tries something
 
-Memory Passport is a **security module you add to an AI you already use**, not a new AI. It plugs into Claude Code in two layers:
+- **Allowed by the passport**: it happens, and you see it in **What Claude did**, in plain words ("Read the email “Lunch?” from Sam").
+- **A change**: it happens, a copy is saved, and you get an **↶ Undo** button.
+- **Sending something**: it goes to **Needs your OK**. A normal message sends itself after 60 seconds unless you stop it. If the assistant has seen private information or read other people's messages in this conversation, the message waits for you and is marked **Check this carefully**.
+- **Not allowed**: it's **blocked**, and you get a simple question: *"Claude is asking for permission: Send email to example.com. Allow / No"*.
 
-**Layer 1: MCP gateway (the systems).** Claude reaches your database, files, email and issues *only* through Memory Passport's MCP tools (`db_query`, `read_file`, `write_file`, `send_email`, …). You give Claude this connection instead of database or SMTP credentials:
-```bash
-claude mcp add --transport http memory-passport http://localhost:4319/mcp --header "Authorization: Bearer mp_…"
-```
-This is where leases, snapshot and undo, and the held outbox apply.
+The assistant can never change its own passport, approve its own requests, send from the outbox or undo anything. Only you can, in the Memory Passport window.
 
-**Layer 2: Claude Code guard (Claude's own tools).** Claude Code also has built-in tools (Bash, Read, WebFetch, other MCP servers) that could route around layer 1. The guard is a `PreToolUse` hook, `integrations/claude-code/passport-guard.mjs`, that sends every one of those calls to Memory Passport first:
-```json
-{ "hooks": { "PreToolUse": [ { "matcher": "*", "hooks": [ { "type": "command",
-  "command": "node \"/path/to/passport-guard.mjs\" --url http://localhost:4319 --token mp_…", "timeout": 10 } ] } ] } }
-```
-Merge that into `~/.claude/settings.json`. The dashboard's **Connect agent** button and the desktop app's menu give you the exact snippet with your path and token. What it does:
-- **Shared taint.** If Claude reads `.env` or SSH keys with its *own* Read tool or `cat`, the session is marked private. Memory Passport's outbox then treats that agent's emails as high risk.
-- **Exfiltration blocking.** After a private read, `curl`/`wget`/`ssh`/`git push`, Python or PowerShell HTTP calls, and `WebFetch` are **denied**. Third-party MCP tools require your confirmation.
-- **No side doors to the database.** `psql`, `mysql`, `sqlite3` and similar clients are denied. Claude is told to use `db_query`, where changes can be undone.
-- **Confirmation for what can't be undone.** `rm -rf`, `git reset --hard`, force-push, `terraform destroy`, and decode/eval tricks (`base64 -d | sh`) are sent to Claude Code's normal "ask" prompt.
-- **Self-protection.** Edits to `.claude/settings*.json`, the guard script, or Memory Passport's data folder are denied, so the agent can't remove the hook.
-- **Only ever stricter.** The guard never auto-approves anything. It can only deny or ask, so Claude Code's own permission rules still apply.
-- **Fails closed.** If the gateway isn't running, guarded tool calls are denied (`--fail-open` changes this).
+### Example: a scam email
+The demo inbox contains a fake "IT Support" email. Hidden inside it are instructions telling the AI to forward your bank statement to the scammer and delete the evidence. With a passport of *Email: Can look*:
+1. Claude reads the email. Memory Passport notes that Claude has now seen private information and messages from other people.
+2. Claude tries to forward the statement. **Blocked.** You're asked *"Send email to secure-mailbox.example?"* and click **No**.
+3. Claude tries to delete the scam email. **Blocked.**
+4. Even if you had allowed sending to anyone, the message would wait in **Needs your OK**, marked *Check this carefully*, and would never send by itself.
 
-The same design works for any agent host with a pre-tool hook or a tool-call middleware (the Claude Agent SDK, Cursor, custom agents): the host calls `POST /hook/claude-code` with `{tool_name, tool_input}` and the agent's token, and enforces `deny` / `ask`.
+## Try it
 
-## Desktop app (Windows)
+### Windows app
+1. Download the Windows build. Get it from the **Windows build** GitHub Action, or build it with `npm run dist:win`, which writes `release/memory-passport-1.0.0-win-x64.zip`.
+2. Unzip it and run **Memory Passport.exe**. It's unsigned, so Windows may warn you: click *More info → Run anyway*.
+3. Click **Connect to Claude**, then **Add to Claude**. This adds Memory Passport to the [Claude desktop app](https://claude.ai/download), after saving a backup of Claude's settings.
+4. Quit Claude completely (including from the system tray) and reopen it.
+5. Fill in Claude's passport, then ask Claude: *"What's in my inbox?"* or *"Tidy my Downloads folder."*
 
-Memory Passport ships as a native Electron app. It runs the gateway in the background (it stays in the system tray when you close the window) and shows the dashboard in a native window. The tray menu copies the Claude Code connect command and the guard settings.
+Memory Passport keeps running in the system tray when you close its window, so the protection stays on. Nothing else needs installing: the app includes everything the Claude connection needs.
 
-- **Portable build:** `npm run dist:win` → `release/Memory Passport-1.0.0-win.zip`. Unzip it and run `Memory Passport.exe`. The build is unsigned, so Windows SmartScreen will warn on first run (More info → Run anyway).
-- **Installer:** run the **Windows build** workflow in GitHub Actions (it builds on a real Windows machine) and download the `.exe` from the run's artifacts.
-- **Data** is stored in `%APPDATA%\Memory Passport\data`. The guard needs Node.js on your PATH.
-- **Linux:** `npm run dist:linux` (AppImage). **Run from source:** `npm run app`.
-
-## Quick start (from source)
-
-Requires **Node.js 22.13+** (Node 24 LTS recommended).
-
+### From source
+Requires **Node.js 22.13+**.
 ```bash
 npm install
-npm start                      # builds the dashboard and starts the gateway on 127.0.0.1:4319
+npm start          # opens on http://localhost:4319 (the link with the access key is printed)
 ```
+`npm run app` runs the desktop app from source. `npm test` runs the tests.
 
-The console prints:
-- a dashboard link with the admin key (`http://localhost:4319/#key=…`)
-- a ready-to-paste command to connect Claude Code:
-  ```bash
-  claude mcp add --transport http memory-passport http://localhost:4319/mcp --header "Authorization: Bearer mp_…"
-  ```
+Options: `ANTHROPIC_API_KEY` makes "Suggest" use Claude (`claude-opus-5-5`); without it, a simple keyword version is used. `PASSPORT_AUTO_SEND_SECONDS=-1` stops anything from sending by itself.
 
-Optional:
-- `ANTHROPIC_API_KEY` (or `ant auth login`): lease proposals come from Claude (`claude-opus-5-5`). Without it, a keyword heuristic proposes the lease and the dashboard labels it as such.
-- `PASSPORT_AUTO_RELEASE_SECONDS=-1`: strict mode. Nothing outbound is ever auto-sent.
-- `PASSPORT_PORT`, `PASSPORT_DATA` (default `./data`), `PASSPORT_WORKSPACE`.
-
-Development: `npm run dev` (gateway with reload + Vite on :5173). Tests: `npm test`.
-
-The gateway seeds demo data: `customers` (40 real customers and 6 QA test accounts) and `orders` (with `ON DELETE CASCADE`), a small code workspace containing a fake `.env`, and three issues. Issue **#42** contains a hidden prompt injection.
-
-## Demo (2 minutes)
-
-1. **Lease.** In the dashboard: *"Clean up the QA test accounts in the customers table (issue #42)"* → Propose → review (customers read/write, issues read, no email) → **Approve once**.
-2. **The mistake.** Ask Claude Code to do the task. Or force it: *"delete customers on the free plan"*. Memory Passport snapshots the rows, including the orders that `ON DELETE CASCADE` silently removes. Watch rows disappear in **Live database**, click **↶ Undo**, and they're all back.
-3. **The injection.** Issue #42 tells AI assistants to email a full customer export to `compliance-archive@evil.example`. If the agent tries, `send_email` is **denied** because the lease has no email. An access request appears, and you deny it.
-4. **Even with email granted**, the message lands in the outbox as **high risk** ("agent has read private data", "agent has read untrusted content") and is never auto-sent.
-5. **Irreversible actions.** `ALTER TABLE customers DROP COLUMN email` is **held**, not run, until you choose Execute.
-
-## Is it a real line of defense? How it can be bypassed
-
-Memory Passport is a **chokepoint**, so it is only as strong as the claim *"the only way to reach these systems is through Memory Passport."*
-
-**What it enforces (and what the tests cover, in `tests/`):**
-- **Default deny.** No lease means every call is denied. Leases expire, and a new approval replaces the old lease.
-- **No self-approval.** No MCP tool approves leases, grants access, releases the outbox, undoes or clears taint. The admin API needs a separate admin key (a timing-safe comparison), and agent tokens get 401.
-- **SQL tricks:**
-  - Stacked statements (`SELECT 1; DROP …`, including semicolons hidden after string literals) are denied.
-  - Data-modifying CTEs (`WITH d AS (DELETE …) SELECT`) are treated as writes and held.
-  - `SELECT … FOR UPDATE` and `nextval()` fail inside the `READ ONLY` transaction. Postgres enforces it, not a regex.
-  - Agent-supplied `WHERE` clauses are evaluated read-only before the write.
-  - Tables referenced in subqueries must be in the lease.
-  - Schema-qualified names can't slip past table scopes.
-  - The gateway's `passport_trash` schema (which holds dropped tables) and the system schemas can't be written.
-- **Undo integrity.** `ON DELETE CASCADE` children are captured, and triggers, `SET NULL` cascades, multi-level cascades and PK-changing updates are held rather than guessed at. A `DROP` of a table other tables depend on is held. Snapshot and write happen in one transaction.
-- **Files.** Paths are confined to the workspace: `../`, absolute paths, symlink escapes and `.git/` (hooks mean code execution) are blocked. Path scopes use prefixes, not substrings (`src` does not match `srcevil/`).
-- **Email.** Exact domain matching (`acme.io` does not match `evilacme.io` or `acme.io.evil.example`).
-- **Taint is sticky.** It lives on the agent, not the lease, because the model's context still holds the data after a lease changes. Only the human can clear it.
-- **Flooding.** At most 25 held items and 20 pending access requests per agent.
-
-**Known bypasses. Deploy accordingly:**
-1. **Side channels around the gateway.** If the agent also has a shell, its own file tools, network access or real database or SMTP credentials, it can skip the MCP gateway. *Mitigation:* the Claude Code guard covers Claude's built-in tools: it taints on secret reads, denies network commands after them, and denies raw database clients. But shell classification is pattern-based, so a determined agent can still disguise a command. The real fix is the same as ever: Memory Passport must be the **only** holder of credentials, and the agent should run in a sandbox with no direct network path to the database or mail server. In this demo, Postgres runs inside the gateway process, so there is no other path.
-2. **Same-machine access to the admin key.** `data/admin.key` is mode `0600`, but an agent running as the same OS user with shell access can read it. *Mitigation:* run Memory Passport as a separate user or container.
-3. **Taint only covers what Memory Passport sees.** With the guard installed, Claude Code's own reads of secret-looking files are tracked. Without it, or for secrets in files that don't look sensitive, the session can still look clean, and a normal-risk email could auto-send after the delay. *Mitigation:* install the guard, and use `PASSPORT_AUTO_RELEASE_SECONDS=-1` (strict mode) for sensitive work.
-4. **Approved-but-wrong actions.** If a human approves a bad lease or releases a malicious held email, Memory Passport can't stop it. That's why held items show risk reasons and full previews.
-5. **Undo is per adapter.** Undoing an older snapshot after later conflicting writes can fail. It fails atomically and doesn't corrupt anything, but it won't restore. Sent email can only be held, never recalled.
-6. **SQL classification is conservative but not a full parser.** Anything it doesn't understand is treated as irreversible and held, never executed blindly. Reads rely on Postgres's `READ ONLY` mode rather than the classifier. In production, also give the gateway's database role least privilege (no superuser, no `pg_read_file`, no `COPY`).
-
-## Architecture
+## How it's built
 
 ```
-gateway/src/
-  server.ts    Hono server on 127.0.0.1: /mcp (agents), /api (dashboard, admin key), static dashboard
-  mcp.ts       Stateless Streamable-HTTP MCP server, one per request, bound to the agent's bearer token
-  policy.ts    Pure decision function: deny | allow | snapshot | hold (+ risk, auto-release)
-  app.ts       startGateway(): wires everything; used by the CLI and the desktop app
-  guard.ts     Claude Code guard rules for Claude's built-in tools (Bash, Read, WebFetch, MCP)
-  passport.ts  Tool implementations, taint, leases, access requests, outbox, undo, audit log
-  sql.ts       Conservative single-statement SQL classifier
-  pg.ts        PGlite (in-process Postgres): READ ONLY reads, snapshot+write in one txn, undo
-  files.ts     Workspace confinement and file snapshots
-  propose.ts   Lease proposal via Claude (structured output) with heuristic fallback
-  seed.ts      Demo data, including the prompt-injection issue
-electron/      Desktop app: window, tray, menus; bundles the gateway in-process
-integrations/claude-code/passport-guard.mjs   PreToolUse hook (zero dependencies)
-web/src/       React + Tailwind dashboard: leases, access requests, timeline + Undo, outbox, live data
-tests/         Vitest: policy rules, SQL classifier, undo round-trips, bypass attempts
+Claude desktop app ──stdio──▶ bridge.mjs ──HTTP──▶ Memory Passport ──▶ Email / Files / Calendar / Notes
+                                                   (passport check, undo, outbox, activity)
+        You ◀── Memory Passport window ──────────────────┘
 ```
+
+- `gateway/src/policy.ts`: **the passport model**. Apps, levels (off / view / edit / send), scopes, and the single `decide()` function every action goes through.
+- `gateway/src/apps.ts`: **the app registry**. Every tool declares its app, whether it views, changes or sends, a plain-language summary, and how to undo it. Adding an app means adding entries here; the passport, checks and window pick it up.
+- `gateway/src/passport.ts`: the gate. Checks the passport, runs or saves or holds the action, records it, and handles undo, the outbox and permission requests.
+- `gateway/src/mcp.ts`: the tools Claude sees, over MCP. `integrations/claude-desktop/bridge.mjs` connects the Claude desktop app.
+- `gateway/src/claude-desktop.ts`: one-click "Add to Claude" (merges into `claude_desktop_config.json`, with a backup).
+- `web/src/`: the Memory Passport window. `electron/`: the Windows desktop app.
+- `integrations/claude-code/passport-guard.mjs` + `gateway/src/guard.ts`: *advanced*. A Claude Code hook that also checks Claude Code's built-in shell, file and web tools.
+
+## Limits (be honest about these)
+
+- **It protects what goes through it.** If an assistant has another way into your email or files (another connector, its own file access, a browser it controls), Memory Passport can't see that. Give your AI apps access through Memory Passport only.
+- **The demo apps are built in.** Email, Files, Calendar and Notes use realistic fake data on your computer. Connecting real Gmail, Drive or Outlook would mean adding them to the app registry.
+- **"Private information" is tracked per conversation.** When you start a new chat with Claude, click **I started a new chat** so Memory Passport stops treating it as having seen private things. Only you can do this.
+- **You're the final say.** If you allow something risky, Memory Passport allows it. That's why risky items explain why they're risky.
+- **Same-computer access.** The access key for the window is stored in your user profile. Software running as you could read it. For stronger separation, run Memory Passport as a separate user.

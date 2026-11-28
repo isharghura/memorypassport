@@ -3,33 +3,25 @@ import os from "node:os";
 import path from "node:path";
 import { Passport } from "../gateway/src/passport.js";
 import { Workspace } from "../gateway/src/files.js";
-import { Pg } from "../gateway/src/pg.js";
-import { heuristicProposal } from "../gateway/src/propose.js";
-import { seedDatabase, seedIssues, seedWorkspace } from "../gateway/src/seed.js";
+import { simpleSuggestion } from "../gateway/src/propose.js";
+import { seedDemo, seedFiles } from "../gateway/src/seed.js";
 import { openStore } from "../gateway/src/store.js";
-import type { Grants } from "../gateway/src/policy.js";
-import { NO_GRANTS } from "../gateway/src/policy.js";
+import type { AppAccess, AppId } from "../gateway/src/policy.js";
 
-export async function makePassport(autoReleaseMs = 60_000) {
+export async function makePassport(autoSendMs = 60_000) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "passport-test-"));
-  const store = openStore(path.join(dir, "a.db"));
-  const pg = await Pg.open(); // in-memory
-  const ws = new Workspace(path.join(dir, "ws"));
-  await seedDatabase(pg);
-  seedIssues(store);
-  seedWorkspace(ws.root);
-  const passport = new Passport(store, pg, ws, async (task, ctx) => heuristicProposal(task, ctx), { autoReleaseMs, maxHeldPerAgent: 25 });
-  const agent = passport.createAgent("test-agent");
-  return { passport, agent, dir, ws, pg };
+  const db = openStore(path.join(dir, "p.db"));
+  const ws = new Workspace(path.join(dir, "files"));
+  seedDemo(db);
+  seedFiles(ws.root);
+  const passport = new Passport(db, ws, async (t) => simpleSuggestion(t), { autoSendMs, maxWaiting: 25 });
+  const agent = passport.createAgent("Claude");
+  return { passport, agent, dir, ws, db };
 }
 
-/** Create and approve a lease with explicit grants. */
-export async function lease(passport: Passport, agentId: string, grants: Partial<Grants>, minutes = 30) {
-  const p = await passport.proposeLease(agentId, "test task");
-  return passport.approveLease(p.id, { grants: { ...NO_GRANTS, ...grants }, duration_minutes: minutes });
+export function allow(p: Passport, agentId: string, apps: Partial<Record<AppId, Partial<AppAccess>>>, minutes: number | null = 60) {
+  const full = Object.fromEntries(Object.entries(apps).map(([k, v]) => [k, { level: "off", scope: [], ...v }]));
+  return p.setPassport(agentId, { apps: full, purpose: "test", valid_minutes: minutes });
 }
 
-export async function count(pg: Pg, sql: string) {
-  const r = await pg.admin<{ n: number }>(sql);
-  return Number(r.rows[0].n);
-}
+export const count = (db: any, table: string) => (db.prepare(`SELECT count(*) AS n FROM ${table}`).get() as any).n as number;

@@ -3,7 +3,7 @@
 // Pure function, no I/O. The hook never returns "allow": "pass" means "no opinion", so Claude Code's
 // normal permission prompts still apply. Memory Passport can only make Claude Code stricter.
 
-import type { Taint } from "./policy.js";
+import type { Flag as Taint } from "./policy.js";
 
 export interface HookInput {
   hook_event_name?: string;
@@ -87,7 +87,7 @@ export function guardDecision(input: HookInput, taint: Taint[], mcpServerName = 
     case "PowerShell": {
       const cmd = String(ti.command ?? "");
       if (DB_CLIENT.test(cmd)) {
-        return { decision: "deny", reason: "Blocked: use the memory-passport db_query tool instead of a database client, so the change can be snapshotted and undone." };
+        return { decision: "deny", reason: "Blocked: database clients are not allowed; ask the person to use Memory Passport so changes can be undone." };
       }
       const net = NET_CMD.test(cmd) || NET_CODE.test(cmd);
       if (net && tainted) {

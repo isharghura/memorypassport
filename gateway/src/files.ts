@@ -53,6 +53,24 @@ export class Workspace {
       .map((d) => (d.isDirectory() ? d.name + "/" : d.name));
   }
 
+  exists(p: string) {
+    try {
+      return fs.existsSync(this.resolve(p).abs);
+    } catch {
+      return false;
+    }
+  }
+
+  move(from: string, to: string) {
+    const a = this.resolve(from);
+    const b = this.resolve(to);
+    if (!fs.existsSync(a.abs) || !fs.statSync(a.abs).isFile()) throw new Error(`${a.rel} is not a file`);
+    if (fs.existsSync(b.abs)) throw new Error(`${b.rel} already exists`);
+    fs.mkdirSync(path.dirname(b.abs), { recursive: true });
+    fs.renameSync(a.abs, b.abs);
+    return { from: a.rel, to: b.rel };
+  }
+
   write(p: string, content: string): FileSnapshot {
     if (Buffer.byteLength(content) > MAX_FILE_BYTES) throw new Error("content too large");
     const { abs, rel } = this.resolve(p);

@@ -11,28 +11,25 @@ export function openStore(file: string): Db {
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       token TEXT NOT NULL UNIQUE,
-      taint TEXT NOT NULL DEFAULT '[]',  -- sticky: survives lease changes, cleared only by the user
+      flags TEXT NOT NULL DEFAULT '[]',   -- sticky per conversation: cleared only by the user ("Start fresh")
       created_at INTEGER NOT NULL
     );
-    CREATE TABLE IF NOT EXISTS leases (
-      id TEXT PRIMARY KEY,
-      agent_id TEXT NOT NULL REFERENCES agents(id),
-      task TEXT NOT NULL,
-      grants TEXT NOT NULL,
-      rationale TEXT,
-      status TEXT NOT NULL,          -- proposed | active | expired | revoked
-      duration_minutes INTEGER NOT NULL,
+    CREATE TABLE IF NOT EXISTS passports (
+      agent_id TEXT PRIMARY KEY REFERENCES agents(id),
+      purpose TEXT NOT NULL DEFAULT '',
+      apps TEXT NOT NULL,
       expires_at INTEGER,
-      created_at INTEGER NOT NULL
+      updated_at INTEGER NOT NULL
     );
-    CREATE TABLE IF NOT EXISTS events (
+    CREATE TABLE IF NOT EXISTS activity (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      lease_id TEXT,
       agent_id TEXT NOT NULL,
+      app TEXT NOT NULL,
       tool TEXT NOT NULL,
       args TEXT NOT NULL,
-      action TEXT NOT NULL,          -- read | write | outbound | meta
-      decision TEXT NOT NULL,        -- allow | snapshot | hold | deny
+      kind TEXT NOT NULL,           -- view | change | send | guard | request
+      decision TEXT NOT NULL,       -- allow | save | hold | deny | ask
+      summary TEXT NOT NULL,        -- plain-language sentence for the feed
       reason TEXT NOT NULL,
       result TEXT,
       snapshot_id INTEGER,
@@ -41,46 +38,59 @@ export function openStore(file: string): Db {
     );
     CREATE TABLE IF NOT EXISTS snapshots (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      kind TEXT NOT NULL,            -- db | file
       data TEXT NOT NULL,
       undone_at INTEGER,
       created_at INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS outbox (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      lease_id TEXT,
       agent_id TEXT NOT NULL,
-      kind TEXT NOT NULL,            -- email | sql
+      tool TEXT NOT NULL,
       payload TEXT NOT NULL,
-      risk TEXT NOT NULL,            -- normal | high
-      risk_reasons TEXT NOT NULL DEFAULT '[]',
-      status TEXT NOT NULL,          -- held | released | rejected
-      release_at INTEGER,
+      summary TEXT NOT NULL,
+      risky INTEGER NOT NULL,
+      warnings TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL,         -- waiting | sending | sent | cancelled | failed
+      send_at INTEGER,
       result TEXT,
       decided_at INTEGER,
       created_at INTEGER NOT NULL
     );
-    CREATE TABLE IF NOT EXISTS access_requests (
+    CREATE TABLE IF NOT EXISTS requests (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      lease_id TEXT,
       agent_id TEXT NOT NULL,
-      need TEXT NOT NULL,
+      need TEXT NOT NULL,           -- JSON Need
+      label TEXT NOT NULL,
       reason TEXT NOT NULL,
-      status TEXT NOT NULL,          -- pending | approved | denied
+      status TEXT NOT NULL,         -- pending | allowed | denied
       created_at INTEGER NOT NULL
     );
-    CREATE TABLE IF NOT EXISTS issues (
-      id INTEGER PRIMARY KEY,
-      title TEXT NOT NULL,
-      author TEXT NOT NULL,
-      body TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS mailbox (
+    -- demo apps
+    CREATE TABLE IF NOT EXISTS emails (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      "to" TEXT NOT NULL,
+      folder TEXT NOT NULL,         -- inbox | sent
+      from_name TEXT NOT NULL,
+      from_addr TEXT NOT NULL,
+      to_addr TEXT NOT NULL,
       subject TEXT NOT NULL,
       body TEXT NOT NULL,
-      sent_at INTEGER NOT NULL
+      private INTEGER NOT NULL DEFAULT 0,
+      at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS cal_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      starts_at TEXT NOT NULL,
+      ends_at TEXT NOT NULL,
+      location TEXT NOT NULL DEFAULT '',
+      details TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS notes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      private INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL
     );
   `);
   return db;
