@@ -147,7 +147,10 @@ public partial class MainWindow : Window
             var more = S.Gate.PendingCount > 1 ? $"  (+{S.Gate.PendingCount - 1} more)" : "";
             ApprovalWho.Text = $"{Ui.AgentName(p.Agent)} wants to{more}";
             ApprovalWhat.Text = p.Explain;
-            ApprovalDetail.Text = $"{p.Summary}\nvia {p.ClientProcess}   ·   {string.Join("  ", p.Capabilities)}";
+            ApprovalWhyBox.Visibility = p.UserPrompt is null ? Visibility.Collapsed : Visibility.Visible;
+            ApprovalWhy.Text = p.UserPrompt is null ? "" : $"you asked it: \"{p.UserPrompt}\"";
+            ApprovalArgs.Text = $"tool: {p.Tool}" + (p.ArgsPreview.Length > 0 ? "\n" + p.ArgsPreview : "");
+            ApprovalDetail.Text = $"via {p.ClientProcess}   ·   checks: {string.Join("  ", p.Capabilities.Select(c => c.Length > 90 ? c[..90] + "..." : c))}";
         }
         ApprovalLayer.Visibility = Visibility.Visible;
         StatusDot.Fill = Ui.B("Warn");
@@ -244,6 +247,8 @@ public partial class MainWindow : Window
     }
 
     private void Hide_Click(object sender, RoutedEventArgs e) => Hide();
+
+    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
     internal void Quit()
     {

@@ -152,6 +152,8 @@ public sealed record AuditEntry
     // Nullable + omitted when null, so receipts written before this field existed keep their hashes.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Explain { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? UserPrompt { get; init; }
     public string Decision { get; init; } = "";
     public string Reason { get; init; } = "";
     public int ClientPid { get; init; }

@@ -30,6 +30,7 @@ try
         ToolInput = Elem(root, "tool_input", "toolInput")?.Clone(),
         Cwd = Str(root, "cwd"),
         Session = Str(root, "session_id", "sessionId"),
+        UserPrompt = LastUserPrompt(Str(root, "transcript_path", "transcriptPath")),
     };
 
     using var pipe = new NamedPipeClientStream(".", PipeNames.ForCurrentUser(), PipeDirection.InOut,
@@ -97,6 +98,47 @@ static JsonElement? Elem(JsonElement o, params string[] keys)
 {
     foreach (var k in keys)
         if (o.TryGetProperty(k, out var v)) return v;
+    return null;
+}
+
+// The user's latest typed request in this session, so the approval card can say "you asked: ...".
+// Reads only the tail of the agent's .jsonl transcript; any problem just means no context is shown.
+static string? LastUserPrompt(string? path)
+{
+    try
+    {
+        if (path is null || !path.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) || !File.Exists(path)) return null;
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var take = (int)Math.Min(fs.Length, 512 * 1024);
+        fs.Seek(-take, SeekOrigin.End);
+        var buf = new byte[take];
+        fs.ReadExactly(buf);
+        var lines = Encoding.UTF8.GetString(buf).Split('\n');
+        for (var i = lines.Length - 1; i >= 0; i--)
+        {
+            var l = lines[i].Trim();
+            if (l.Length == 0 || l[0] != '{' || !l.Contains("\"user\"")) continue;
+            try
+            {
+                using var d = JsonDocument.Parse(l);
+                var r = d.RootElement;
+                if (Str(r, "type") != "user") continue;
+                if (r.TryGetProperty("isMeta", out var meta) && meta.ValueKind == JsonValueKind.True) continue;
+                if (!r.TryGetProperty("message", out var m) || !m.TryGetProperty("content", out var c)) continue;
+                string? text = null;
+                if (c.ValueKind == JsonValueKind.String) text = c.GetString();
+                else if (c.ValueKind == JsonValueKind.Array)
+                    foreach (var b in c.EnumerateArray())
+                        if (Str(b, "type") == "text") { text = Str(b, "text"); break; }
+                if (string.IsNullOrWhiteSpace(text)) continue;      // tool results
+                text = text.Trim();
+                if (text.StartsWith('<')) continue;                 // slash-command and system wrappers
+                return text.Length > 300 ? text[..300] + "..." : text;
+            }
+            catch (JsonException) { }
+        }
+    }
+    catch (Exception) { }
     return null;
 }
 

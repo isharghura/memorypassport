@@ -135,6 +135,7 @@ public static class PolicyEngine
     {
         var who = r.Agent == "*" ? "any agent" : r.Agent;
         var what = EffectNames.Label(r.Effect).ToLowerInvariant();
+        if (r.Source == "preset:harmless") return "agent bookkeeping that touches nothing (always allowed)";
         if (r.Source.StartsWith("preset:", StringComparison.Ordinal))
         {
             var cat = Presets.Categories.FirstOrDefault(c => "preset:" + c.Id == r.Source);

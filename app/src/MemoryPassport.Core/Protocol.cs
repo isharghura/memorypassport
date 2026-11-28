@@ -35,6 +35,8 @@ public sealed record CheckRequest
     public JsonElement? ToolInput { get; init; }
     public string? Cwd { get; init; }
     public string? Session { get; init; }
+    /// <summary>The user's latest request in that agent session, read by the hook from the agent's transcript. Display only.</summary>
+    public string? UserPrompt { get; init; }
 }
 
 public sealed record CheckResponse

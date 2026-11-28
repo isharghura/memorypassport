@@ -41,9 +41,9 @@ public static class Presets
             Effect.Allow, Effect.Ask, Effect.Ask),
 
         new("messages", "msg", "Send messages or post as you",
-            "LinkedIn, Gmail, Outlook, X, Facebook, Instagram, WhatsApp, Slack, Discord.",
+            "Email anyone, or use LinkedIn, Gmail, Outlook, X, Facebook, Instagram, WhatsApp, Slack, Discord.",
             ["net:*linkedin.com", "net:*mail.google.com", "net:*gmail.com", "net:*outlook.com", "net:*outlook.live.com", "net:*x.com", "net:*twitter.com",
-             "net:*facebook.com", "net:*messenger.com", "net:*instagram.com", "net:*whatsapp.com", "net:*slack.com", "net:*discord.com"],
+             "email:*", "net:*facebook.com", "net:*messenger.com", "net:*instagram.com", "net:*whatsapp.com", "net:*slack.com", "net:*discord.com"],
             Effect.Ask, Effect.Ask, Effect.Deny),
 
         new("money", "$$", "Spend money or shop",
@@ -91,9 +91,15 @@ public static class Presets
     public static Dictionary<string, Effect> Levels(string profile) =>
         Categories.ToDictionary(c => c.Id, c => For(c, profile));
 
+    /// <summary>Agent bookkeeping that touches nothing on your computer (loading tool definitions, todo lists, plan mode).</summary>
+    public static readonly string[] HarmlessTools =
+        ["ToolSearch", "TodoWrite", "ExitPlanMode", "EnterPlanMode", "AskUserQuestion", "write_todos"];
+
     /// <summary>Rules generated from the current preset levels (not stored, rebuilt on every evaluation).</summary>
     public static IEnumerable<Rule> RulesFor(PolicyDocument doc)
     {
+        foreach (var t in HarmlessTools)
+            yield return new Rule { Id = "p-harmless", Agent = "*", Pattern = "tool:" + t, Exact = true, Effect = Effect.Allow, Source = "preset:harmless" };
         foreach (var c in Categories)
         {
             var effect = doc.PresetLevels.TryGetValue(c.Id, out var e) ? e : c.Balanced;

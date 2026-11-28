@@ -21,7 +21,9 @@
                     <Ellipse x:Name="StatusDot" Width="10" Height="10" Fill="{StaticResource Ok}" VerticalAlignment="Center"/>
                     <TextBlock Text="  MEMORY PASSPORT" Foreground="{StaticResource Fg}" FontWeight="Bold" VerticalAlignment="Center"/>
                     <TextBlock x:Name="TitleSub" Text="  ~/agent-firewall" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
-                    <Button DockPanel.Dock="Right" Content=" x " Click="Hide_Click" ToolTip="Hide (Ctrl+Alt+P or the tray icon brings it back)"
+                    <Button DockPanel.Dock="Right" Content=" x " Click="Hide_Click" ToolTip="Hide to the tray (Ctrl+Alt+P or the tray icon brings it back)"
+                            Style="{StaticResource TermLink}" Foreground="{StaticResource Dim}" Margin="0"/>
+                    <Button DockPanel.Dock="Right" Content=" _ " Click="Minimize_Click" ToolTip="Minimize to the taskbar (it pops back up when an agent asks)"
                             Style="{StaticResource TermLink}" Foreground="{StaticResource Dim}" Margin="0"/>
                     <TextBlock DockPanel.Dock="Right" Text="ctrl+alt+p   " Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
                     <TextBlock DockPanel.Dock="Right" x:Name="TitleState" Text="protection: ON   " Foreground="{StaticResource Ok}" VerticalAlignment="Center"/>
@@ -58,7 +60,14 @@
                                 <StackPanel Margin="14,0,0,0">
                                     <TextBlock x:Name="ApprovalWho" Foreground="{StaticResource Fg}" FontSize="17" FontWeight="Bold" TextWrapping="Wrap"/>
                                     <TextBlock x:Name="ApprovalWhat" Foreground="{StaticResource Fg}" FontSize="15" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                    <TextBlock x:Name="ApprovalDetail" Foreground="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                    <Border x:Name="ApprovalWhyBox" Margin="0,10,0,0" Padding="10,6" CornerRadius="4" Background="#132339" BorderBrush="#1F6FEB" BorderThickness="1,0,0,0">
+                                        <TextBlock x:Name="ApprovalWhy" Foreground="{StaticResource Accent}" FontSize="12" TextWrapping="Wrap"/>
+                                    </Border>
+                                    <TextBlock Text="DETAILS" Foreground="{StaticResource Dim}" FontSize="10" FontWeight="Bold" Margin="0,12,0,2"/>
+                                    <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
+                                        <TextBlock x:Name="ApprovalArgs" Foreground="{StaticResource Fg}" FontSize="12" TextWrapping="Wrap"/>
+                                    </ScrollViewer>
+                                    <TextBlock x:Name="ApprovalDetail" Foreground="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                 </StackPanel>
                             </DockPanel>
                             <Grid Margin="0,16,0,0" Height="4">
