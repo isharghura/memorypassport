@@ -164,12 +164,13 @@ return 'clicked';
 "#;
 
 /// Delivered when the composer is empty and the message shows up in the conversation. LinkedIn sometimes moves the
-/// overlay to the full thread page (/messaging/thread/…) right after sending; then the sent message must appear there.
+/// overlay to a full messaging page (/messaging/thread/… or /messaging/compose/…) right after sending; then the sent
+/// message must appear there and no composer may still hold it as a draft.
 const JS_VERIFY: &str = r#"
 const first = norm(MP.message.split('\n').find(l => l.trim()) || MP.message).slice(0, 40);
 const box = target();
 if (box) return !norm(box.innerText) && norm(scopeOf(box).textContent).includes(first) ? 'sent' : 'pending';
-if (!/^\/messaging\/thread\//.test(location.pathname) || document.readyState === 'loading') return 'pending';
+if (!/^\/messaging\//.test(location.pathname) || document.readyState === 'loading') return 'pending';
 if (composers().some(b => norm(b.innerText).includes(first))) return 'pending'; // still an unsent draft, not a sent message
 const page = norm([document.body.innerText, ...walk(document, el => !!el.shadowRoot, []).map(h => h.shadowRoot.textContent)].join(' '));
 return page.includes(first) && page.toLowerCase().includes(MP.first) ? 'sent' : 'pending';
